@@ -8,6 +8,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { getContrastTextColor } from '@/utils/color';
 
+const SLOW_REQUEST_DELAY_MS = 4000;
+
 export default function LoginScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
@@ -17,12 +19,14 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [waitingForServer, setWaitingForServer] = useState(false);
 
   const handleLogin = async () => {
     if (!email || !password) {
       Alert.alert('Erreur', 'E-mail et mot de passe requis');
       return;
     }
+    const slowRequestTimer = setTimeout(() => setWaitingForServer(true), SLOW_REQUEST_DELAY_MS);
     try {
       setSubmitting(true);
       await login(email, password);
@@ -30,6 +34,8 @@ export default function LoginScreen() {
     } catch (err) {
       Alert.alert('Erreur', err instanceof Error ? err.message : 'Connexion impossible');
     } finally {
+      clearTimeout(slowRequestTimer);
+      setWaitingForServer(false);
       setSubmitting(false);
     }
   };
@@ -76,6 +82,12 @@ export default function LoginScreen() {
           {submitting ? 'Connexion…' : 'Se connecter'}
         </Text>
       </Pressable>
+
+      {waitingForServer && (
+        <Text style={[styles.hint, { color: `${theme.text}99` }]}>
+          Réveil du serveur, ça peut prendre jusqu&apos;à 30 secondes...
+        </Text>
+      )}
 
       <Link href="/register" style={[styles.link, { color: theme.tint }]}>
         Pas de compte ? Inscris-toi
@@ -138,5 +150,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
     fontWeight: '600',
+  },
+  hint: {
+    textAlign: 'center',
+    fontSize: 13,
   },
 });

@@ -9,6 +9,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { getContrastTextColor } from '@/utils/color';
 
 const MIN_PASSWORD_LENGTH = 8;
+const SLOW_REQUEST_DELAY_MS = 4000;
 
 export default function RegisterScreen() {
   const colorScheme = useColorScheme();
@@ -21,6 +22,7 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [waitingForServer, setWaitingForServer] = useState(false);
 
   const handleRegister = async () => {
     if (!email || !password) {
@@ -36,6 +38,7 @@ export default function RegisterScreen() {
       return;
     }
 
+    const slowRequestTimer = setTimeout(() => setWaitingForServer(true), SLOW_REQUEST_DELAY_MS);
     try {
       setSubmitting(true);
       await register(email, password, name || undefined);
@@ -43,6 +46,8 @@ export default function RegisterScreen() {
     } catch (err) {
       Alert.alert('Erreur', err instanceof Error ? err.message : "Inscription impossible");
     } finally {
+      clearTimeout(slowRequestTimer);
+      setWaitingForServer(false);
       setSubmitting(false);
     }
   };
@@ -111,6 +116,12 @@ export default function RegisterScreen() {
         </Text>
       </Pressable>
 
+      {waitingForServer && (
+        <Text style={[styles.hint, { color: `${theme.text}99` }]}>
+          Réveil du serveur, ça peut prendre jusqu&apos;à 30 secondes...
+        </Text>
+      )}
+
       <Link href="/login" style={[styles.link, { color: theme.tint }]}>
         Déjà un compte ? Connecte-toi
       </Link>
@@ -172,5 +183,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 14,
     fontWeight: '600',
+  },
+  hint: {
+    textAlign: 'center',
+    fontSize: 13,
   },
 });
