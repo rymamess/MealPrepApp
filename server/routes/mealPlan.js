@@ -50,7 +50,7 @@ router.get("/shopping-list", async (req, res) => {
 
     const ingredientPrefs = new Map(ingredientPrefDocs.map((p) => [p.ingredientNameLower, p]));
     const categoryStores = new Map(categoryStoreDocs.map((c) => [c.category, c.store]));
-    const itemOverrides = new Map(itemOverrideDocs.map((o) => [o.itemKey, o.store]));
+    const itemOverrides = new Map(itemOverrideDocs.map((o) => [o.itemKey, o]));
 
     const items = computeShoppingList(entries, manualItems);
     res.json(applyUserPreferences(items, { ingredientPrefs, categoryStores, itemOverrides }));

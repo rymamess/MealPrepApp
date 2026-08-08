@@ -46,3 +46,21 @@ export const setShoppingListItemStoreOverride = async (
   if (!res.ok) throw new Error("Impossible de déplacer cet item");
   return res.json();
 };
+
+// 🔹 Coche/décoche un item pour cette période uniquement — reste coché tant que
+// l'utilisateur ne le décoche pas manuellement (survit au changement d'onglet et au
+// redémarrage de l'app).
+export const setShoppingListItemChecked = async (
+  name: string,
+  periodStart: string,
+  periodEnd: string,
+  checked: boolean
+): Promise<{ checked: boolean }> => {
+  const res = await fetch(`${API_BASE_URL}/shoppingListItems/checked`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ name, periodStart, periodEnd, checked }),
+  });
+  if (!res.ok) throw new Error("Impossible de mettre à jour cet item");
+  return res.json();
+};

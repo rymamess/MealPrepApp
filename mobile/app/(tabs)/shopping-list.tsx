@@ -16,6 +16,7 @@ import { fetchStores, fetchUserCategories } from '@/services/preferencesService'
 import {
   createManualShoppingItem,
   deleteManualShoppingItem,
+  setShoppingListItemChecked,
   setShoppingListItemStoreOverride,
 } from '@/services/shoppingListItemService';
 import { ShoppingListItem } from '@/types/MealPlan';
@@ -29,9 +30,6 @@ const UNASSIGNED_STORE = 'Non classé';
 type PendingIngredient = { name: string; category: IngredientCategory };
 type ViewMode = 'category' | 'store';
 
-// Les cases cochées sont un état local uniquement (non persisté côté serveur) :
-// elles se réinitialisent à chaque rafraîchissement ou changement de période.
-// Les items ajoutés manuellement, eux, sont bien persistés (server/models/ManualShoppingItem.js).
 export default function ShoppingListScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
@@ -43,7 +41,6 @@ export default function ShoppingListScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('category');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [checked, setChecked] = useState<Set<string>>(new Set());
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pendingIngredient, setPendingIngredient] = useState<PendingIngredient | null>(null);
   const [pendingQuantity, setPendingQuantity] = useState('1');
@@ -64,7 +61,6 @@ export default function ShoppingListScreen() {
       setItems(result);
       setUserCategories(categories);
       setStores(storeList);
-      setChecked(new Set());
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue');
     } finally {
@@ -122,13 +118,16 @@ export default function ShoppingListScreen() {
   const rowKey = (item: ShoppingListItem) =>
     item.id ? `item-${item.id}` : `recipe-${item.category}-${item.name}-${item.unit}`;
 
-  const toggleChecked = (key: string) => {
-    setChecked((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
+  const toggleChecked = async (item: ShoppingListItem) => {
+    const key = rowKey(item);
+    const nextChecked = !item.checked;
+    setItems((prev) => prev.map((it) => (rowKey(it) === key ? { ...it, checked: nextChecked } : it)));
+    try {
+      await setShoppingListItemChecked(item.name, periodStart, periodEnd, nextChecked);
+    } catch (err) {
+      setItems((prev) => prev.map((it) => (rowKey(it) === key ? { ...it, checked: !nextChecked } : it)));
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de mettre à jour cet item');
+    }
   };
 
   const handlePickIngredient = (name: string, category: IngredientCategory) => {
@@ -247,12 +246,12 @@ export default function ShoppingListScreen() {
 
                 {sectionItems.map((item) => {
                   const key = rowKey(item);
-                  const isChecked = checked.has(key);
+                  const isChecked = item.checked;
                   return (
                     <Pressable
                       key={key}
                       style={[styles.itemRow, { borderColor: theme.border }]}
-                      onPress={() => toggleChecked(key)}
+                      onPress={() => toggleChecked(item)}
                       onLongPress={viewMode === 'store' ? () => setStoreMenuItem(item) : undefined}
                     >
                       <View

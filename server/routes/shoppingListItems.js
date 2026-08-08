@@ -95,16 +95,61 @@ router.put("/store-override", async (req, res) => {
     const filter = { userId: req.userId, periodStart: startDate, periodEnd: endDate, itemKey };
 
     if (!store || !store.trim()) {
-      await ShoppingListItemOverride.deleteOne(filter);
+      // Ne supprime le document que s'il ne porte pas non plus un état coché à conserver.
+      const existing = await ShoppingListItemOverride.findOne(filter);
+      if (existing?.checked) {
+        existing.store = undefined;
+        await existing.save();
+      } else {
+        await ShoppingListItemOverride.deleteOne(filter);
+      }
       return res.json({ store: null });
     }
 
     await ShoppingListItemOverride.findOneAndUpdate(
       filter,
       { $set: { store: store.trim() } },
-      { upsert: true }
+      { upsert: true, setDefaultsOnInsert: true }
     );
     res.json({ store: store.trim() });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 🔹 PUT cocher/décocher ponctuellement un item de liste de courses, pour la période
+// donnée uniquement. Persiste jusqu'à ce que l'utilisateur le décoche manuellement
+// (ne se réinitialise pas au changement d'onglet ni au redémarrage de l'app).
+router.put("/checked", async (req, res) => {
+  try {
+    const { name, periodStart, periodEnd, checked } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: "Name is required" });
+    }
+
+    const startDate = parseISODateUTC(periodStart, "start");
+    const endDate = parseISODateUTC(periodEnd, "end");
+    if (!startDate || !endDate) {
+      return res.status(400).json({ error: "Invalid periodStart or periodEnd" });
+    }
+
+    const itemKey = name.trim().toLowerCase();
+    const filter = { userId: req.userId, periodStart: startDate, periodEnd: endDate, itemKey };
+    const isChecked = Boolean(checked);
+
+    const updated = await ShoppingListItemOverride.findOneAndUpdate(
+      filter,
+      { $set: { checked: isChecked } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+
+    // Pas de magasin ponctuel et plus coché : plus rien à retenir pour cet item, on nettoie.
+    if (!isChecked && !updated.store) {
+      await ShoppingListItemOverride.deleteOne(filter);
+    }
+
+    res.json({ checked: isChecked });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

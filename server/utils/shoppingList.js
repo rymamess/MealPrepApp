@@ -84,23 +84,27 @@ function aggregate(items) {
   });
 }
 
-// Résout la catégorie et le magasin effectifs de chaque item selon les préférences
-// personnelles de l'utilisateur (voir server/routes/preferences.js) :
+// Résout la catégorie, le magasin et l'état coché effectifs de chaque item selon les
+// préférences personnelles de l'utilisateur (voir server/routes/preferences.js) :
 // 1. Catégorie : override par ingrédient (UserIngredientPreference.category) sinon la
 //    catégorie déjà présente sur l'item (comportement historique, inchangé).
 // 2. Magasin : override ponctuel pour cette liste (ShoppingListItemOverride, priorité
 //    la plus haute) sinon override par ingrédient sinon défaut de la catégorie effective
 //    sinon null ("non classé"). L'override ponctuel ne modifie aucun défaut persistant.
+// 3. Coché : état persisté pour cette liste (ShoppingListItemOverride.checked), faux par
+//    défaut. Ne se réinitialise qu'au décochage manuel (voir PUT /shoppingListItems/checked).
 // `ingredientPrefs` et `categoryStores` sont des Map indexées par nom d'ingrédient en
 // minuscules et par nom de catégorie, respectivement. `itemOverrides` est une Map
-// indexée par nom d'ingrédient en minuscules (optionnelle).
+// indexée par nom d'ingrédient en minuscules vers le document ShoppingListItemOverride
+// correspondant (optionnelle).
 export function applyUserPreferences(items, { ingredientPrefs, categoryStores, itemOverrides }) {
   return items.map((item) => {
     const pref = ingredientPrefs.get(item.name);
     const category = pref?.category || item.category;
-    const overrideStore = itemOverrides?.get(item.name);
-    const store = overrideStore || pref?.store || categoryStores.get(category) || null;
-    return { ...item, category, store };
+    const override = itemOverrides?.get(item.name);
+    const store = override?.store || pref?.store || categoryStores.get(category) || null;
+    const checked = Boolean(override?.checked);
+    return { ...item, category, store, checked };
   });
 }
 

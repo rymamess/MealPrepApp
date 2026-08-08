@@ -35,4 +35,6 @@ export type ShoppingListItem = {
   // Magasin résolu (override ingrédient > défaut catégorie > null). Ignoré par le tri
   // "par catégorie", utilisé par le tri "par magasin".
   store: string | null;
+  // Coché, persisté côté serveur pour cette période (voir shoppingListItemService).
+  checked: boolean;
 };
