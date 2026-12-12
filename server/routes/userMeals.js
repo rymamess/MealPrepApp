@@ -2,11 +2,12 @@ import express from "express";
 import UserMeal from "../models/UserMeal.js";
 import User from "../models/User.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { requireAuthOrImportKey } from "../middleware/requireAuthOrImportKey.js";
 
 const router = express.Router();
 
 // 🔹 GET all user meals
-router.get("/", requireAuth, async (req, res) => {
+router.get("/", requireAuthOrImportKey, async (req, res) => {
   try {
     const [userMeals, user] = await Promise.all([
       UserMeal.find({ userId: req.userId }).lean(),
@@ -30,14 +31,14 @@ router.get("/", requireAuth, async (req, res) => {
 });
 
 // 🔹 POST create a user meal
-router.post("/", requireAuth, async (req, res) => {
+router.post("/", requireAuthOrImportKey, async (req, res) => {
   try {
     console.log("POST /userMeals Body:", req.body);
 
     const newMeal = new UserMeal({
-      userId: req.userId,
       visibility: req.body.visibility || "private",
       ...req.body, // champs comme name, category, ingredients, etc.
+      userId: req.userId, // après le spread : le corps de la requête ne peut pas l'écraser
     });
 
     const savedMeal = await newMeal.save();

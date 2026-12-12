@@ -2,13 +2,13 @@ import express from "express";
 import Ingredient, { INGREDIENT_CATEGORIES } from "../models/Ingredient.js";
 import UserIngredient from "../models/UserIngredient.js";
 import User from "../models/User.js";
-import { requireAuth } from "../middleware/requireAuth.js";
+import { requireAuthOrImportKey } from "../middleware/requireAuthOrImportKey.js";
 
 const router = express.Router();
 
 const ITEM_TYPES = ["Ingredient", "UserIngredient"];
 
-router.use(requireAuth);
+router.use(requireAuthOrImportKey);
 
 // 🔹 GET catalogue partagé + ajouts privés de l'utilisateur, avec statut favori
 router.get("/", async (req, res) => {
