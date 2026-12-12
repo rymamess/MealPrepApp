@@ -8,7 +8,7 @@ import { requireAuth } from "./requireAuth.js";
 // (ingrédients et recettes perso). Toute autre route exige un jeton utilisateur normal.
 // Désactivée tant que IMPORT_API_KEY et IMPORT_USER_EMAIL ne sont pas tous deux définis.
 
-const MIN_KEY_LENGTH = 32;
+const MIN_KEY_LENGTH = 20;
 
 function safeEqual(a, b) {
   const ha = crypto.createHash("sha256").update(a).digest();

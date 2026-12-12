@@ -47,6 +47,15 @@ test("clé trop courte côté serveur : désactivée (401)", async () => {
   assert.equal(r.code, 401);
 });
 
+test("clé de 20 caractères (minimum) acceptée, 19 refusée", async () => {
+  const k20 = "a".repeat(20);
+  const ok = await run(make({ getKey: () => k20 }), { headers: { "x-api-key": k20 } });
+  assert.equal(ok.next, true);
+  const k19 = "a".repeat(19);
+  const ko = await run(make({ getKey: () => k19 }), { headers: { "x-api-key": k19 } });
+  assert.equal(ko.code, 401);
+});
+
 test("variables non configurées : désactivée (401)", async () => {
   const r = await run(make({ getKey: () => undefined }), { headers: { "x-api-key": KEY } });
   assert.equal(r.code, 401);
