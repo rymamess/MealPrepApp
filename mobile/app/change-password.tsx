@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { ThemedView } from '@/components/themed-view';
@@ -68,7 +68,12 @@ export default function ChangePasswordScreen() {
   );
 
   return (
-    <ThemedView style={styles.container}>
+    <ThemedView style={styles.screen}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
+      >
       <View style={[styles.section, { backgroundColor: theme.card, borderColor: theme.border }]}>
         {renderField('Mot de passe actuel', currentPassword, setCurrentPassword)}
         {renderField('Nouveau mot de passe', newPassword, setNewPassword)}
@@ -88,13 +93,16 @@ export default function ChangePasswordScreen() {
           {submitting ? 'Enregistrement…' : 'Enregistrer'}
         </Text>
       </Pressable>
+      </ScrollView>
     </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
+  },
+  container: {
     padding: 24,
     gap: 20,
   },
