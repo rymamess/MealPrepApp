@@ -26,12 +26,23 @@ export function createRequireAuthOrImportKey({
     const provided = req.headers["x-api-key"];
     if (!provided) return fallback(req, res, next);
 
+    // Les raisons du refus vont dans les logs serveur (jamais la clé) ; la réponse reste générique.
     const key = getKey();
     const email = getEmail();
-    if (!key || key.length < MIN_KEY_LENGTH || !email) {
+    if (!key) {
+      console.warn("[import-key] refusé : IMPORT_API_KEY n'est pas définie sur le serveur");
+      return res.status(401).json({ error: "Invalid API key" });
+    }
+    if (key.length < MIN_KEY_LENGTH) {
+      console.warn(`[import-key] refusé : IMPORT_API_KEY trop courte (${key.length} caractères, minimum ${MIN_KEY_LENGTH})`);
+      return res.status(401).json({ error: "Invalid API key" });
+    }
+    if (!email) {
+      console.warn("[import-key] refusé : IMPORT_USER_EMAIL n'est pas définie sur le serveur");
       return res.status(401).json({ error: "Invalid API key" });
     }
     if (typeof provided !== "string" || !safeEqual(provided, key)) {
+      console.warn(`[import-key] refusé : la clé reçue (${String(provided).length} caractères) ne correspond pas à IMPORT_API_KEY (${key.length} caractères)`);
       return res.status(401).json({ error: "Invalid API key" });
     }
     if (req.path !== "/" || !["GET", "POST"].includes(req.method)) {
@@ -40,7 +51,10 @@ export function createRequireAuthOrImportKey({
 
     try {
       const userId = await findUserIdByEmail(email);
-      if (!userId) return res.status(401).json({ error: "Invalid API key" });
+      if (!userId) {
+        console.warn("[import-key] refusé : aucun utilisateur ne correspond à IMPORT_USER_EMAIL");
+        return res.status(401).json({ error: "Invalid API key" });
+      }
       req.userId = userId.toString();
       next();
     } catch (err) {
