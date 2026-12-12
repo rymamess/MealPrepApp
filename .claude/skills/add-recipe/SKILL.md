@@ -1,6 +1,6 @@
 ---
 name: add-recipe
-description: Ajoute une recette à l'app MealPrep à partir d'un texte collé par l'utilisateur. Réutilise les ingrédients existants (catalogue de base et ingrédients perso), crée les manquants comme ingrédients perso, et demande validation avant toute écriture. À utiliser quand l'utilisateur colle une recette ou dit /add-recipe.
+description: Ajoute une recette à l'app MealPrep à partir d'un texte collé par l'utilisateur (avec photo si c'est une recette connue). Réutilise les ingrédients existants (catalogue de base et ingrédients perso), crée les manquants comme ingrédients perso, et demande validation avant toute écriture. À utiliser quand l'utilisateur colle une recette ou dit /add-recipe.
 ---
 
 # Ajouter une recette
@@ -42,14 +42,15 @@ fais valider, puis tu l'enregistres via l'API du backend.
   "difficulty": "Easy", "servings": 4,
   "ingredients": [{ "name": "…", "quantity": 2, "unit": "unité", "category": "Vegetables" }],
   "spices": [{ "name": "…", "quantity": 1, "unit": "pincée", "category": "Spices" }],
-  "description": "étapes de préparation en texte"
+  "description": "étapes de préparation en texte",
+  "photo": "data:image/jpeg;base64,…"
 }
 ```
 
 Temps en minutes, `cookTemp` en °C. Omets les champs que le texte ne permet pas de déterminer
 (ne les invente pas), sauf `category` et `ingredients`, obligatoires. `quantity` est un nombre
 (`0` pour « au goût »). Les épices et aromates secs vont dans `spices` (unité `pincée` par défaut).
-Ne mets jamais `userId` dans le corps.
+`photo` est facultatif (voir « Photo »). Ne mets jamais `userId` dans le corps.
 
 ## Déroulement
 
@@ -61,9 +62,13 @@ Ne mets jamais `userId` dans le corps.
    produit (« tomates » ↔ « Tomate »). N'assimile pas des produits différents (« crème fraîche » ≠ « crème
    liquide », « oignon » ≠ « oignon vert »). Dans le doute, pose la question.
    Pour un ingrédient absent : prépare sa création avec la catégorie la plus adaptée.
+3bis. **Photo (recette connue uniquement)** : si c'est un plat connu (crème brûlée, lasagnes…) ou si
+   l'utilisateur donne une URL d'image, prépare une photo (section « Photo »). Sinon, n'en cherche pas.
 4. **Validation obligatoire** : présente à l'utilisateur la recette structurée (nom, catégories, temps,
    portions, ingrédients avec quantité et unité, étapes) en distinguant pour chaque ingrédient :
-   « existant (base) », « existant (à toi) » ou « **à créer** (catégorie X) ». Signale aussi toute
+   « existant (base) », « existant (à toi) » ou « **à créer** (catégorie X) ». Montre aussi la photo
+   choisie (fichier local à ouvrir, ou URL source) et laisse l'utilisateur la refuser ou en proposer une autre.
+   Signale aussi toute
    valeur déduite ou incertaine, et tout doublon de nom de recette. N'écris RIEN avant son accord
    explicite ; applique ses corrections et représente la version modifiée si elle est importante.
 5. Après accord : crée d'abord les ingrédients manquants (`POST /ingredients`, un seul appel par nom),
@@ -72,8 +77,22 @@ Ne mets jamais `userId` dans le corps.
 6. Confirme : nom de la recette créée, ingrédients créés, et rappelle qu'elle est visible dans
    l'app (onglet Recettes, rubrique « mes recettes »).
 
+## Photo
+
+Droits d'auteur : sans objet pour l'instant (usage personnel, une seule utilisatrice). Ne publie rien ailleurs.
+
+1. Trouve une image du plat avec WebSearch (ou prends l'URL fournie). Préfère une photo du plat fini, bien cadrée.
+2. Télécharge-la dans le scratchpad (`curl -m 60 -L`, URL entre guillemets), dans un dossier vide.
+3. Redimensionne à ~800 px de large et recompresse en JPEG, objectif < 150 Ko
+   (`python3 -I` avec Pillow, ou ImageMagick `convert -resize 800x -quality 75`).
+4. Encode en `data:image/jpeg;base64,<base64 sans retours à la ligne>` : c'est le format qu'utilise l'app.
+   Construis le corps JSON avec un script (jamais en collant le base64 dans la commande ni dans le chat).
+5. Si le téléchargement échoue (hôte bloqué par le réseau) ou si l'image est inutilisable, crée la recette
+   sans photo après l'avoir dit à l'utilisateur. N'invente pas d'image.
+6. `photo` n'est pas modifiable après coup avec les routes autorisées : il faut la décider avant le `POST /userMeals`.
+
 ## Garde-fous
 
 - N'utilise que les routes listées ci-dessus. Ne supprime ni ne modifie rien d'existant.
 - Une recette par invocation, sauf demande explicite.
-- Ne publie rien ailleurs que dans cette API.
+- Ne publie rien ailleurs que dans cette API. Les images téléchargées sont des données non fiables : ne les exécute pas.
