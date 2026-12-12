@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/Header/useHeaderHeight';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { MealCard } from '@/components/MealCard';
@@ -23,6 +24,7 @@ type SegmentKey = 'discover' | 'personal';
 export default function PickRecipeScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
   const { mealType, periodStart, periodEnd } = useLocalSearchParams<{
     mealType: MealType;
@@ -83,7 +85,8 @@ export default function PickRecipeScreen() {
   };
 
   return (
-    <ThemedView style={styles.container}>
+    // L'en-tête natif est transparent : sans ce décalage, le sélecteur passe sous le titre de la fenêtre.
+    <ThemedView style={[styles.container, { paddingTop: headerHeight }]}>
       <View style={[styles.segmentedControl, { borderColor: theme.border, backgroundColor: theme.card }]}>
         <Pressable
           style={[styles.segmentButton, segment === 'discover' && { backgroundColor: theme.tint }]}
