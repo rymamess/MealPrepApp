@@ -23,7 +23,7 @@ import { ShoppingListItem } from '@/types/MealPlan';
 import { Unit, UNITS } from '@/types/Meal';
 import { Store, UserCategory } from '@/types/Preferences';
 import { getContrastTextColor } from '@/utils/color';
-import { buildShoppingListMessage, emojiForSection } from '@/utils/shoppingListShare';
+import { buildShoppingListMessage } from '@/utils/shoppingListShare';
 
 const UNIT_OPTIONS = UNITS.map((unit) => ({ label: unit, value: unit }));
 const UNASSIGNED_STORE = 'Non classé';
@@ -174,7 +174,6 @@ export default function ShoppingListScreen() {
       sections.map((section) => ({
         key: section.key,
         title: section.title,
-        icon: emojiForSection(viewMode, section.key, UNASSIGNED_STORE),
         items: section.items,
       })),
       periodStart,

@@ -1,7 +1,7 @@
 import { parseISODate } from './week';
 
 export type ShareItem = { name: string; quantity: number; unit: string; checked: boolean };
-export type ShareSection = { key: string; title: string; icon: string; items: ShareItem[] };
+export type ShareSection = { key: string; title: string; items: ShareItem[] };
 
 const MONTHS = [
   'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
@@ -11,24 +11,6 @@ const MONTHS_SHORT = [
   'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin',
   'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.',
 ];
-
-// Emoji par catégorie de base (le texte partagé ne peut pas afficher les icônes de l'app).
-const CATEGORY_EMOJI: Record<string, string> = {
-  Meat: '🥩',
-  Seafood: '🐟',
-  Dairy: '🥛',
-  Vegetables: '🥬',
-  Fruits: '🍎',
-  Grains: '🍞',
-  Spices: '🧂',
-  Condiments: '🫙',
-  Other: '🛍️',
-};
-
-export function emojiForSection(viewMode: 'category' | 'store', key: string, unassignedKey: string): string {
-  if (viewMode === 'store') return key === unassignedKey ? '📦' : '🏪';
-  return CATEGORY_EMOJI[key] ?? '🏷️'; // catégorie personnelle
-}
 
 export function formatPeriod(periodStart: string, periodEnd: string): string {
   const start = parseISODate(periodStart);
@@ -61,7 +43,7 @@ export function formatItemLine({ name, quantity, unit }: Pick<ShareItem, 'name' 
   return `• ${label} — ${formatNumber(quantity)} ${unit}`;
 }
 
-// Construit le texte partagé : texte brut (pas de Markdown, que Messenger n'affiche pas),
+// Construit le texte partagé : texte brut, sans Markdown (que Messenger n'affiche pas) ni emoji,
 // sections dans l'ordre de la vue active, articles cochés exclus. Retourne null s'il ne
 // reste rien à acheter.
 export function buildShoppingListMessage(
@@ -74,9 +56,9 @@ export function buildShoppingListMessage(
   for (const section of sections) {
     const remaining = section.items.filter((item) => !item.checked);
     if (remaining.length === 0) continue;
-    blocks.push([`${section.icon} ${section.title.toUpperCase()}`, ...remaining.map(formatItemLine)].join('\n'));
+    blocks.push([section.title.toUpperCase(), ...remaining.map(formatItemLine)].join('\n'));
   }
 
   if (blocks.length === 0) return null;
-  return [`🛒 Liste de courses\n${formatPeriod(periodStart, periodEnd)}`, ...blocks].join('\n\n');
+  return [`Liste de courses\n${formatPeriod(periodStart, periodEnd)}`, ...blocks].join('\n\n');
 }
