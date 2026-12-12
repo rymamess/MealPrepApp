@@ -4,10 +4,9 @@ name: EAS Update
 # depuis l'onglet Actions de GitHub (site ou app mobile).
 # Prérequis : secret de dépôt EXPO_TOKEN (token d'accès créé sur expo.dev).
 on:
-  # Se déclenche aussi sur cette branche : GitHub n'affiche le lancement manuel
-  # que pour les workflows présents sur la branche par défaut.
+  # Publie automatiquement l'app à chaque push sur main (changements dans mobile/).
   push:
-    branches: [claude/tender-noether-7lwdrg]
+    branches: [main]
     paths: [mobile/**, .github/workflows/eas-update.yml]
   workflow_dispatch:
     inputs:
