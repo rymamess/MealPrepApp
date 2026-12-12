@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
@@ -23,6 +23,7 @@ import { ShoppingListItem } from '@/types/MealPlan';
 import { Unit, UNITS } from '@/types/Meal';
 import { Store, UserCategory } from '@/types/Preferences';
 import { getContrastTextColor } from '@/utils/color';
+import { buildShoppingListMessage, emojiForSection } from '@/utils/shoppingListShare';
 
 const UNIT_OPTIONS = UNITS.map((unit) => ({ label: unit, value: unit }));
 const UNASSIGNED_STORE = 'Non classé';
@@ -166,6 +167,30 @@ export default function ShoppingListScreen() {
     }
   };
 
+  // Partage la liste en texte brut (articles cochés exclus) via la fenêtre de partage native :
+  // WhatsApp, Messenger, Messages, Notes…
+  const handleShare = async () => {
+    const message = buildShoppingListMessage(
+      sections.map((section) => ({
+        key: section.key,
+        title: section.title,
+        icon: emojiForSection(viewMode, section.key, UNASSIGNED_STORE),
+        items: section.items,
+      })),
+      periodStart,
+      periodEnd
+    );
+    if (!message) {
+      Alert.alert('Rien à partager', 'Tous les articles de cette période sont déjà cochés, ou la liste est vide.');
+      return;
+    }
+    try {
+      await Share.share({ message });
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de partager la liste');
+    }
+  };
+
   const closeQuickAdd = () => {
     setQuickAddSection(null);
     setQuickAddName('');
@@ -255,21 +280,31 @@ export default function ShoppingListScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={[styles.viewModeToggle, { borderColor: theme.border }]}>
-            {(['category', 'store'] as ViewMode[]).map((mode) => {
-              const isActive = viewMode === mode;
-              return (
-                <Pressable
-                  key={mode}
-                  style={[styles.viewModeChip, isActive && { backgroundColor: theme.tint }]}
-                  onPress={() => setViewMode(mode)}
-                >
-                  <Text style={[styles.viewModeLabel, { color: isActive ? contrastColor : theme.text }]}>
-                    {mode === 'category' ? 'Par catégorie' : 'Par magasin'}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <View style={styles.toolbar}>
+            <View style={[styles.viewModeToggle, styles.toolbarToggle, { borderColor: theme.border }]}>
+              {(['category', 'store'] as ViewMode[]).map((mode) => {
+                const isActive = viewMode === mode;
+                return (
+                  <Pressable
+                    key={mode}
+                    style={[styles.viewModeChip, isActive && { backgroundColor: theme.tint }]}
+                    onPress={() => setViewMode(mode)}
+                  >
+                    <Text style={[styles.viewModeLabel, { color: isActive ? contrastColor : theme.text }]}>
+                      {mode === 'category' ? 'Par catégorie' : 'Par magasin'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Pressable
+              style={[styles.shareButton, { borderColor: theme.border }]}
+              onPress={handleShare}
+              hitSlop={6}
+              accessibilityLabel="Partager la liste de courses"
+            >
+              <MaterialCommunityIcons name="share-variant-outline" size={22} color={theme.tint} />
+            </Pressable>
           </View>
 
           {sections.map(({ key, title, color, icon, items: sectionItems }) => {
@@ -465,6 +500,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 40,
     gap: 24,
+  },
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  toolbarToggle: {
+    flex: 1,
+  },
+  shareButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   viewModeToggle: {
     flexDirection: 'row',
