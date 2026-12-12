@@ -49,13 +49,11 @@ export default function ShoppingListScreen() {
   const [submittingManual, setSubmittingManual] = useState(false);
   const [storeMenuItem, setStoreMenuItem] = useState<ShoppingListItem | null>(null);
   const [movingItem, setMovingItem] = useState(false);
-  // Ajout rapide d'un article en texte libre au bas d'une section.
-  const [quickAddSection, setQuickAddSection] = useState<string | null>(null);
-  const [quickAddName, setQuickAddName] = useState('');
-  const [quickAddSubmitting, setQuickAddSubmitting] = useState(false);
+  // Ligne vide en fin de section pour ajouter un article en texte libre : un brouillon par section.
+  const [quickAddDrafts, setQuickAddDrafts] = useState<Record<string, string>>({});
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
       const [result, categories, storeList] = await Promise.all([
@@ -69,7 +67,7 @@ export default function ShoppingListScreen() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Une erreur est survenue');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [periodStart, periodEnd]);
 
@@ -190,37 +188,36 @@ export default function ShoppingListScreen() {
     }
   };
 
-  const closeQuickAdd = () => {
-    setQuickAddSection(null);
-    setQuickAddName('');
-  };
+  const setQuickAddDraft = (sectionKey: string, value: string) =>
+    setQuickAddDrafts((prev) => ({ ...prev, [sectionKey]: value }));
 
-  // Ajoute un article saisi en texte libre (quantité 1, unité « unité ») à la section touchée :
+  // Ajoute l'article saisi en texte libre (quantité 1, unité « unité ») à la section :
   // - par catégorie : l'article prend la catégorie de la section ;
   // - par magasin : catégorie « Other », puis déplacement ponctuel vers le magasin de la section
   //   (sauf « Non classé », qui n'a pas de magasin).
-  const handleQuickAdd = async (section: { key: string }) => {
-    const name = quickAddName.trim();
-    if (!name || quickAddSubmitting) return;
+  // Le brouillon est vidé tout de suite (évite un double ajout entre « Entrée » et la perte de
+  // focus) et restauré si l'ajout échoue. La liste se recharge sans écran de chargement pour
+  // que le clavier reste ouvert et qu'on puisse enchaîner les articles.
+  const handleQuickAdd = async (sectionKey: string) => {
+    const name = (quickAddDrafts[sectionKey] ?? '').trim();
+    if (!name) return;
+    setQuickAddDraft(sectionKey, '');
     try {
-      setQuickAddSubmitting(true);
       await createManualShoppingItem({
         name,
-        category: viewMode === 'category' ? section.key : 'Other',
+        category: viewMode === 'category' ? sectionKey : 'Other',
         quantity: 1,
         unit: 'unité',
         periodStart,
         periodEnd,
       });
-      if (viewMode === 'store' && section.key !== UNASSIGNED_STORE) {
-        await setShoppingListItemStoreOverride(name, periodStart, periodEnd, section.key);
+      if (viewMode === 'store' && sectionKey !== UNASSIGNED_STORE) {
+        await setShoppingListItemStoreOverride(name, periodStart, periodEnd, sectionKey);
       }
-      closeQuickAdd();
-      await load();
+      await load(true);
     } catch (err) {
+      setQuickAddDrafts((prev) => ({ ...prev, [sectionKey]: prev[sectionKey] || name }));
       Alert.alert('Erreur', err instanceof Error ? err.message : "Impossible d'ajouter cet article");
-    } finally {
-      setQuickAddSubmitting(false);
     }
   };
 
@@ -273,12 +270,16 @@ export default function ShoppingListScreen() {
       ) : error ? (
         <View style={styles.feedback}>
           <Text style={{ color: theme.text }}>{error}</Text>
-          <Pressable onPress={load}>
+          <Pressable onPress={() => load()}>
             <Text style={{ color: theme.tint, marginTop: 8 }}>Réessayer</Text>
           </Pressable>
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        >
           <View style={styles.toolbar}>
             <View style={[styles.viewModeToggle, styles.toolbarToggle, { borderColor: theme.border }]}>
               {(['category', 'store'] as ViewMode[]).map((mode) => {
@@ -349,49 +350,22 @@ export default function ShoppingListScreen() {
                   );
                 })}
 
-                {quickAddSection === key ? (
-                  <View style={[styles.quickAddRow, { borderColor: theme.border }]}>
-                    <TextInput
-                      style={[styles.quickAddInput, { color: theme.text }]}
-                      placeholder="Nouvel article (ex. papier de toilette)"
-                      placeholderTextColor={`${theme.text}55`}
-                      value={quickAddName}
-                      onChangeText={setQuickAddName}
-                      onSubmitEditing={() => handleQuickAdd({ key })}
-                      returnKeyType="done"
-                      autoFocus
-                      autoCapitalize="sentences"
-                      editable={!quickAddSubmitting}
-                    />
-                    <Pressable
-                      onPress={() => handleQuickAdd({ key })}
-                      disabled={quickAddSubmitting || !quickAddName.trim()}
-                      hitSlop={8}
-                      accessibilityLabel="Valider l'ajout"
-                    >
-                      <MaterialCommunityIcons
-                        name="check-circle"
-                        size={26}
-                        color={quickAddName.trim() ? theme.tint : `${theme.text}33`}
-                      />
-                    </Pressable>
-                    <Pressable onPress={closeQuickAdd} hitSlop={8} accessibilityLabel="Annuler l'ajout">
-                      <MaterialCommunityIcons name="close-circle-outline" size={26} color={`${theme.text}88`} />
-                    </Pressable>
-                  </View>
-                ) : (
-                  <Pressable
-                    style={styles.quickAddButton}
-                    onPress={() => {
-                      setQuickAddSection(key);
-                      setQuickAddName('');
-                    }}
-                    hitSlop={6}
+                <View style={[styles.itemRow, { borderColor: theme.border }]}>
+                  <View style={[styles.checkbox, styles.checkboxPlaceholder, { borderColor: `${theme.text}33` }]} />
+                  <TextInput
+                    style={[styles.quickAddInput, { color: theme.text }]}
+                    placeholder="Ajouter un article…"
+                    placeholderTextColor={`${theme.text}44`}
+                    value={quickAddDrafts[key] ?? ''}
+                    onChangeText={(text) => setQuickAddDraft(key, text)}
+                    onSubmitEditing={() => handleQuickAdd(key)}
+                    onBlur={() => handleQuickAdd(key)}
+                    submitBehavior="submit"
+                    returnKeyType="done"
+                    autoCapitalize="sentences"
                     accessibilityLabel={`Ajouter un article à ${title}`}
-                  >
-                    <MaterialCommunityIcons name="plus-circle-outline" size={26} color={theme.tint} />
-                  </Pressable>
-                )}
+                  />
+                </View>
               </View>
             );
           })}
@@ -590,22 +564,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  quickAddButton: {
-    alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingLeft: 2,
-  },
-  quickAddRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+  checkboxPlaceholder: {
+    borderStyle: 'dashed',
   },
   quickAddInput: {
     flex: 1,
     fontSize: 15,
-    paddingVertical: 6,
+    paddingVertical: 0,
   },
   addButton: {
     borderWidth: 1,
