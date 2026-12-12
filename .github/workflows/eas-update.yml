@@ -1,0 +1,41 @@
+name: EAS Update
+
+# Publie l'app mobile sur EAS Update, sans ordinateur : à lancer à la main
+# depuis l'onglet Actions de GitHub (site ou app mobile).
+# Prérequis : secret de dépôt EXPO_TOKEN (token d'accès créé sur expo.dev).
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branche EAS Update (ex. preview)"
+        required: true
+        default: preview
+      message:
+        description: "Message de la mise à jour"
+        required: false
+        default: "Mise à jour depuis GitHub Actions"
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+
+      - name: Publier la mise à jour
+        run: eas update --branch "${{ inputs.branch }}" --message "${{ inputs.message }}" --non-interactive
