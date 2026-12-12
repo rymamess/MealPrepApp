@@ -36,6 +36,13 @@ export default function ProfileScreen() {
       </Pressable>
 
       <Pressable
+        style={[styles.preferencesButton, { borderColor: theme.border }]}
+        onPress={() => router.push('/change-password')}
+      >
+        <Text style={[styles.preferencesLabel, { color: theme.text }]}>Changer le mot de passe</Text>
+      </Pressable>
+
+      <Pressable
         style={[styles.logoutButton, { borderColor: theme.border, opacity: loggingOut ? 0.6 : 1 }]}
         onPress={handleLogout}
         disabled={loggingOut}
