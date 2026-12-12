@@ -1,6 +1,7 @@
 import express from "express";
 import ManualShoppingItem from "../models/ManualShoppingItem.js";
 import ShoppingListItemOverride from "../models/ShoppingListItemOverride.js";
+import UserCategory from "../models/UserCategory.js";
 import { INGREDIENT_CATEGORIES } from "../models/Ingredient.js";
 import { UNITS } from "../models/Meal.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -23,8 +24,12 @@ router.post("/", async (req, res) => {
     if (!name || !name.trim()) {
       return res.status(400).json({ error: "Name is required" });
     }
-    if (!INGREDIENT_CATEGORIES.includes(category)) {
+    if (typeof category !== "string" || !category.trim()) {
       return res.status(400).json({ error: "Invalid category" });
+    }
+    if (!INGREDIENT_CATEGORIES.includes(category)) {
+      const custom = await UserCategory.exists({ userId: req.userId, name: category });
+      if (!custom) return res.status(400).json({ error: "Invalid category" });
     }
     if (!UNITS.includes(unit)) {
       return res.status(400).json({ error: "Invalid unit" });

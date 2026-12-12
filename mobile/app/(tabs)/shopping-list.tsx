@@ -48,6 +48,10 @@ export default function ShoppingListScreen() {
   const [submittingManual, setSubmittingManual] = useState(false);
   const [storeMenuItem, setStoreMenuItem] = useState<ShoppingListItem | null>(null);
   const [movingItem, setMovingItem] = useState(false);
+  // Ajout rapide d'un article en texte libre au bas d'une section.
+  const [quickAddSection, setQuickAddSection] = useState<string | null>(null);
+  const [quickAddName, setQuickAddName] = useState('');
+  const [quickAddSubmitting, setQuickAddSubmitting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -159,6 +163,40 @@ export default function ShoppingListScreen() {
       Alert.alert('Erreur', err instanceof Error ? err.message : "Impossible d'ajouter cet ingrédient");
     } finally {
       setSubmittingManual(false);
+    }
+  };
+
+  const closeQuickAdd = () => {
+    setQuickAddSection(null);
+    setQuickAddName('');
+  };
+
+  // Ajoute un article saisi en texte libre (quantité 1, unité « unité ») à la section touchée :
+  // - par catégorie : l'article prend la catégorie de la section ;
+  // - par magasin : catégorie « Other », puis déplacement ponctuel vers le magasin de la section
+  //   (sauf « Non classé », qui n'a pas de magasin).
+  const handleQuickAdd = async (section: { key: string }) => {
+    const name = quickAddName.trim();
+    if (!name || quickAddSubmitting) return;
+    try {
+      setQuickAddSubmitting(true);
+      await createManualShoppingItem({
+        name,
+        category: viewMode === 'category' ? section.key : 'Other',
+        quantity: 1,
+        unit: 'unité',
+        periodStart,
+        periodEnd,
+      });
+      if (viewMode === 'store' && section.key !== UNASSIGNED_STORE) {
+        await setShoppingListItemStoreOverride(name, periodStart, periodEnd, section.key);
+      }
+      closeQuickAdd();
+      await load();
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : "Impossible d'ajouter cet article");
+    } finally {
+      setQuickAddSubmitting(false);
     }
   };
 
@@ -276,6 +314,50 @@ export default function ShoppingListScreen() {
                     </Pressable>
                   );
                 })}
+
+                {quickAddSection === key ? (
+                  <View style={[styles.quickAddRow, { borderColor: theme.border }]}>
+                    <TextInput
+                      style={[styles.quickAddInput, { color: theme.text }]}
+                      placeholder="Nouvel article (ex. papier de toilette)"
+                      placeholderTextColor={`${theme.text}55`}
+                      value={quickAddName}
+                      onChangeText={setQuickAddName}
+                      onSubmitEditing={() => handleQuickAdd({ key })}
+                      returnKeyType="done"
+                      autoFocus
+                      autoCapitalize="sentences"
+                      editable={!quickAddSubmitting}
+                    />
+                    <Pressable
+                      onPress={() => handleQuickAdd({ key })}
+                      disabled={quickAddSubmitting || !quickAddName.trim()}
+                      hitSlop={8}
+                      accessibilityLabel="Valider l'ajout"
+                    >
+                      <MaterialCommunityIcons
+                        name="check-circle"
+                        size={26}
+                        color={quickAddName.trim() ? theme.tint : `${theme.text}33`}
+                      />
+                    </Pressable>
+                    <Pressable onPress={closeQuickAdd} hitSlop={8} accessibilityLabel="Annuler l'ajout">
+                      <MaterialCommunityIcons name="close-circle-outline" size={26} color={`${theme.text}88`} />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    style={styles.quickAddButton}
+                    onPress={() => {
+                      setQuickAddSection(key);
+                      setQuickAddName('');
+                    }}
+                    hitSlop={6}
+                    accessibilityLabel={`Ajouter un article à ${title}`}
+                  >
+                    <MaterialCommunityIcons name="plus-circle-outline" size={26} color={theme.tint} />
+                  </Pressable>
+                )}
               </View>
             );
           })}
@@ -457,6 +539,23 @@ const styles = StyleSheet.create({
   removeLabel: {
     fontSize: 13,
     fontWeight: '600',
+  },
+  quickAddButton: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingLeft: 2,
+  },
+  quickAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  quickAddInput: {
+    flex: 1,
+    fontSize: 15,
+    paddingVertical: 6,
   },
   addButton: {
     borderWidth: 1,

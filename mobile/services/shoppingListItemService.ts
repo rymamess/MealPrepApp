@@ -1,10 +1,10 @@
 import { API_BASE_URL } from "@/constants/config";
-import { IngredientCategory } from "@/constants/ingredientCategories";
 import { authHeaders } from "@/services/apiClient";
 
 export type ManualShoppingItemInput = {
   name: string;
-  category: IngredientCategory;
+  // Catégorie de base ou nom d'une catégorie personnelle.
+  category: string;
   quantity: number;
   unit: string;
   periodStart: string;
