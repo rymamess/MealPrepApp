@@ -11,7 +11,7 @@ export const fetchMeals = async (): Promise<Meal[]> => {
 
 // 🔹 Récupérer un repas par ID
 export const fetchMealById = async (id: string): Promise<Meal> => {
-  const res = await fetch(`${API_BASE_URL}/meals/${id}`);
+  const res = await fetch(`${API_BASE_URL}/meals/${id}`, { headers: await authHeaders() });
   if (!res.ok) throw new Error('Erreur lors de la récupération du repas');
   return res.json();
 };

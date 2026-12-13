@@ -35,9 +35,17 @@ router.get("/", optionalAuth, async (req, res) => {
 // GET meal by ID
 router.get("/:id", optionalAuth, async (req, res) => {
   try {
-    const meal = await Meal.findOne({ _id: req.params.id });
+    const meal = await Meal.findOne({ _id: req.params.id }).lean();
     if (!meal) return res.status(404).json({ error: "Meal not found" });
-    res.json(meal);
+
+    let isFavorite = false;
+    if (req.userId) {
+      const user = await User.findById(req.userId);
+      isFavorite = (user?.favoriteMeals ?? []).some(
+        (f) => f.itemType === "Meal" && f.itemId.toString() === meal._id.toString()
+      );
+    }
+    res.json({ ...meal, isFavorite });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
