@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PeriodPicker } from '@/components/PeriodPicker';
@@ -92,6 +93,13 @@ export default function PlanningScreen() {
     ]);
   };
 
+  const handleDuplicate = () => {
+    router.push({
+      pathname: '/planning/duplicate',
+      params: { periodStart, periodEnd, count: String(data.length) },
+    });
+  };
+
   const handleEdit = (entry: MealPlanEntry) => {
     router.push({
       pathname: '/planning/configure-entry',
@@ -133,6 +141,12 @@ export default function PlanningScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.groups}>
+          {data.length > 0 && !offlineSavedAt ? (
+            <Pressable onPress={handleDuplicate} hitSlop={8} style={styles.duplicateButton}>
+              <MaterialCommunityIcons name="content-copy" size={16} color={theme.tint} />
+              <Text style={[styles.actionLabel, { color: theme.tint }]}>Dupliquer cette période</Text>
+            </Pressable>
+          ) : null}
           {MEAL_TYPES.map(({ value, label }) => {
             const entries = groupedByMealType.get(value) ?? [];
             return (
@@ -183,6 +197,7 @@ export default function PlanningScreen() {
 }
 
 const styles = StyleSheet.create({
+  duplicateButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-end' },
   container: {
     flex: 1,
   },

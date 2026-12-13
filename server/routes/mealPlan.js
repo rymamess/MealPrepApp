@@ -8,7 +8,7 @@ import UserCategoryStore from "../models/UserCategoryStore.js";
 import ShoppingListItemOverride from "../models/ShoppingListItemOverride.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { computeShoppingList, applyUserPreferences } from "../utils/shoppingList.js";
-import { parseISODateUTC, parseQueryRange, overlapFilter } from "../utils/dateRange.js";
+import { parseISODateUTC, parseQueryRange, overlapFilter, daysBetween, shiftDays } from "../utils/dateRange.js";
 
 const router = express.Router();
 
@@ -105,6 +105,49 @@ router.post("/", async (req, res) => {
 
     const populated = await entry.populate("itemId");
     res.status(201).json(populated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 🔹 POST duplicate : copie les entrées de la période source vers une nouvelle période qui
+// commence à `targetStart`. Toutes les dates de chaque entrée (période, jour prévu) sont
+// décalées du même nombre de jours. Les repas dont la recette n'existe plus sont ignorés.
+// Les articles ajoutés à la main dans la liste de courses ne sont pas copiés.
+router.post("/duplicate", async (req, res) => {
+  try {
+    const { sourceStart, sourceEnd, targetStart } = req.body;
+    const srcStart = parseISODateUTC(sourceStart, "start");
+    const srcEnd = parseISODateUTC(sourceEnd, "end");
+    const dstStart = parseISODateUTC(targetStart, "start");
+    if (!srcStart || !srcEnd || !dstStart) {
+      return res.status(400).json({ error: "Invalid sourceStart, sourceEnd or targetStart" });
+    }
+    if (srcStart > srcEnd) {
+      return res.status(400).json({ error: "sourceStart must be before sourceEnd" });
+    }
+    const offset = daysBetween(srcStart, dstStart);
+    if (offset === 0) {
+      return res.status(400).json({ error: "La nouvelle période doit être différente de la période d'origine" });
+    }
+
+    const entries = await MealPlanEntry.find(overlapFilter(req.userId, srcStart, srcEnd)).populate("itemId");
+    const copyable = entries.filter((e) => e.itemId);
+
+    const created = await MealPlanEntry.insertMany(
+      copyable.map((e) => ({
+        userId: req.userId,
+        periodStart: shiftDays(e.periodStart, offset),
+        periodEnd: shiftDays(e.periodEnd, offset),
+        plannedDay: e.plannedDay ? shiftDays(e.plannedDay, offset) : null,
+        mealType: e.mealType,
+        itemType: e.itemType,
+        itemId: e.itemId._id,
+        servings: e.servings,
+      }))
+    );
+
+    res.status(201).json({ created: created.length, skipped: entries.length - copyable.length });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

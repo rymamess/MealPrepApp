@@ -33,6 +33,7 @@ function RootNavigator() {
         <Stack.Screen name="change-password" options={{ title: 'Changer le mot de passe', headerBackTitle: 'Profil' }} />
         <Stack.Screen name="preferences" options={{ title: 'Mes ingrédients & magasins', headerBackTitle: 'Profil' }} />
         <Stack.Screen name="planning/pick-recipe" options={{ presentation: 'modal', title: 'Choisir une recette' }} />
+        <Stack.Screen name="planning/duplicate" options={{ presentation: 'modal', title: 'Dupliquer la période' }} />
         <Stack.Screen name="planning/configure-entry" options={{ presentation: 'modal', title: 'Planifier la recette' }} />
         <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
       </Stack.Protected>
