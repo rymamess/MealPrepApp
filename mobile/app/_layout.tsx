@@ -22,6 +22,8 @@ function RootNavigator() {
       <Stack.Protected guard={!token}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
         <Stack.Screen name="register" options={{ headerShown: false }} />
+        <Stack.Screen name="forgot-password" options={{ headerShown: false }} />
+        <Stack.Screen name="reset-password" options={{ headerShown: false }} />
       </Stack.Protected>
 
       <Stack.Protected guard={!!token}>

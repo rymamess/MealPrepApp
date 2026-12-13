@@ -89,6 +89,10 @@ export default function LoginScreen() {
         </Text>
       )}
 
+      <Link href="/forgot-password" style={[styles.link, { color: theme.tint }]}>
+        Mot de passe oublié ?
+      </Link>
+
       <Link href="/register" style={[styles.link, { color: theme.tint }]}>
         Pas de compte ? Inscris-toi
       </Link>
