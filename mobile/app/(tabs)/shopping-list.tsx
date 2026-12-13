@@ -1,5 +1,5 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
@@ -11,6 +11,7 @@ import { resolveCategoryMeta, IngredientCategory, INGREDIENT_CATEGORIES } from '
 import { Colors } from '@/constants/theme';
 import { usePlanningPeriod } from '@/contexts/PlanningPeriodContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { isNetworkError } from '@/services/apiClient';
 import { fetchShoppingList } from '@/services/mealPlanService';
 import { fetchStores, fetchUserCategories } from '@/services/preferencesService';
 import {
@@ -21,6 +22,16 @@ import {
   setShoppingListItemStoreOverride,
   updateManualShoppingItemQuantity,
 } from '@/services/shoppingListItemService';
+import {
+  applyPendingChecks,
+  dequeueCheck,
+  enqueueCheck,
+  flushPendingChecks,
+  getPendingChecks,
+  loadSnapshot,
+  patchSnapshotChecked,
+  saveSnapshot,
+} from '@/services/shoppingListOffline';
 import { ShoppingListItem } from '@/types/MealPlan';
 import { Unit, UNITS } from '@/types/Meal';
 import { Store, UserCategory } from '@/types/Preferences';
@@ -55,6 +66,10 @@ export default function ShoppingListScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('category');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Mode hors-ligne : date de la dernière synchro des données affichées (null = en ligne) et
+  // nombre de cases cochées en attente d'envoi.
+  const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
+  const [pendingCount, setPendingCount] = useState(0);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pendingIngredient, setPendingIngredient] = useState<PendingIngredient | null>(null);
   const [pendingQuantity, setPendingQuantity] = useState('1');
@@ -71,19 +86,57 @@ export default function ShoppingListScreen() {
   const [quickAddDrafts, setQuickAddDrafts] = useState<Record<string, string>>({});
 
   const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+    // Affiche tout de suite la dernière liste connue (si elle existe) pendant que le réseau répond :
+    // pas d'écran de chargement au supermarché.
+    let shownFromCache = false;
+    if (!silent) {
+      const snap = await loadSnapshot(periodStart, periodEnd);
+      if (snap) {
+        const pending = await getPendingChecks();
+        setItems(applyPendingChecks(snap.items, pending, periodStart, periodEnd));
+        setUserCategories(snap.userCategories);
+        setStores(snap.stores);
+        shownFromCache = true;
+      } else {
+        setLoading(true);
+      }
+    }
     setError(null);
     try {
+      // D'abord envoyer les cases cochées hors-ligne ; s'il en reste, le réseau est toujours
+      // indisponible : inutile d'attendre un second délai, on retombe sur le cache.
+      if ((await flushPendingChecks()) > 0) throw new TypeError('Hors-ligne');
       const [result, categories, storeList] = await Promise.all([
         fetchShoppingList(periodStart, periodEnd),
         fetchUserCategories(),
         fetchStores(),
       ]);
-      setItems(result);
+      const pending = await getPendingChecks();
+      const merged = applyPendingChecks(result, pending, periodStart, periodEnd);
+      setItems(merged);
       setUserCategories(categories);
       setStores(storeList);
+      setOfflineSavedAt(null);
+      setPendingCount(pending.length);
+      saveSnapshot(periodStart, periodEnd, { items: merged, userCategories: categories, stores: storeList });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Une erreur est survenue');
+      const snap = isNetworkError(err) ? await loadSnapshot(periodStart, periodEnd) : null;
+      if (snap) {
+        const pending = await getPendingChecks();
+        setItems(applyPendingChecks(snap.items, pending, periodStart, periodEnd));
+        setUserCategories(snap.userCategories);
+        setStores(snap.stores);
+        setOfflineSavedAt(snap.savedAt);
+        setPendingCount(pending.length);
+      } else if (!shownFromCache) {
+        setError(
+          isNetworkError(err)
+            ? "Hors-ligne : cette période n'a pas encore été chargée sur cet appareil."
+            : err instanceof Error
+              ? err.message
+              : 'Une erreur est survenue'
+        );
+      }
     } finally {
       if (!silent) setLoading(false);
     }
@@ -92,8 +145,20 @@ export default function ShoppingListScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
+      // Resynchronise au retour dans l'app ; tant qu'on est hors-ligne, réessaie toutes les 20 s.
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') load(true);
+      });
+      return () => sub.remove();
     }, [load])
   );
+
+  const isOffline = offlineSavedAt !== null;
+  useEffect(() => {
+    if (!isOffline) return;
+    const timer = setInterval(() => load(true), 20000);
+    return () => clearInterval(timer);
+  }, [isOffline, load]);
 
   const allCategories = useMemo(
     () => [...INGREDIENT_CATEGORIES, ...userCategories.map((c) => c.name)],
@@ -143,9 +208,20 @@ export default function ShoppingListScreen() {
     const key = rowKey(item);
     const nextChecked = !item.checked;
     setItems((prev) => prev.map((it) => (rowKey(it) === key ? { ...it, checked: nextChecked } : it)));
+    const check = { name: item.name, periodStart, periodEnd, checked: nextChecked };
     try {
       await setShoppingListItemChecked(item.name, periodStart, periodEnd, nextChecked);
+      await dequeueCheck(check);
+      patchSnapshotChecked(periodStart, periodEnd, item.name, nextChecked);
     } catch (err) {
+      if (isNetworkError(err)) {
+        // Pas de réseau : on garde la case cochée et on l'enverra dès que possible.
+        await enqueueCheck(check);
+        patchSnapshotChecked(periodStart, periodEnd, item.name, nextChecked);
+        setPendingCount((await getPendingChecks()).length);
+        setOfflineSavedAt((prev) => prev ?? new Date().toISOString());
+        return;
+      }
       setItems((prev) => prev.map((it) => (rowKey(it) === key ? { ...it, checked: !nextChecked } : it)));
       Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de mettre à jour cet item');
     }
@@ -332,6 +408,24 @@ export default function ShoppingListScreen() {
         onChangeStart={setPeriodStart}
         onChangeEnd={setPeriodEnd}
       />
+
+      {isOffline || pendingCount > 0 ? (
+        <Pressable
+          style={[styles.offlineBanner, { backgroundColor: `${theme.tint}22`, borderColor: theme.tint }]}
+          onPress={() => load(true)}
+          accessibilityLabel="Réessayer la synchronisation"
+        >
+          <MaterialCommunityIcons name="cloud-off-outline" size={18} color={theme.tint} />
+          <Text style={[styles.offlineText, { color: theme.text }]}>
+            {isOffline ? 'Hors-ligne' : 'Synchronisation en attente'}
+            {isOffline && offlineSavedAt
+              ? ` · liste du ${new Date(offlineSavedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+              : ''}
+            {pendingCount > 0 ? ` · ${pendingCount} modification${pendingCount > 1 ? 's' : ''} à envoyer` : ''}
+          </Text>
+          <Text style={{ color: theme.tint, fontWeight: '600' }}>Réessayer</Text>
+        </Pressable>
+      ) : null}
 
       {loading ? (
         <ActivityIndicator size="large" color={theme.tint} style={styles.feedback} />
@@ -621,6 +715,18 @@ export default function ShoppingListScreen() {
 }
 
 const styles = StyleSheet.create({
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: 16,
+    marginBottom: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  offlineText: { flex: 1, fontSize: 13 },
   container: {
     flex: 1,
   },

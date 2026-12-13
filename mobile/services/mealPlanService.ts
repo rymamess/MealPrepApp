@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "@/constants/config";
-import { authHeaders } from "@/services/apiClient";
+import { authHeaders, fetchWithTimeout } from "@/services/apiClient";
 import { MealPlanEntry, MealType, PlannableItemType, ShoppingListItem } from "@/types/MealPlan";
 
 export const fetchMealPlan = async (start: string, end: string): Promise<MealPlanEntry[]> => {
@@ -11,7 +11,7 @@ export const fetchMealPlan = async (start: string, end: string): Promise<MealPla
 };
 
 export const fetchShoppingList = async (start: string, end: string): Promise<ShoppingListItem[]> => {
-  const res = await fetch(`${API_BASE_URL}/mealPlan/shopping-list?start=${start}&end=${end}`, {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/mealPlan/shopping-list?start=${start}&end=${end}`, {
     headers: await authHeaders(),
   });
   if (!res.ok) throw new Error("Erreur lors de la récupération de la liste de courses");

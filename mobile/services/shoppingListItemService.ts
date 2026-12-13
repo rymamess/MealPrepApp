@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "@/constants/config";
-import { authHeaders } from "@/services/apiClient";
+import { authHeaders, fetchWithTimeout } from "@/services/apiClient";
 
 export type ManualShoppingItemInput = {
   name: string;
@@ -56,7 +56,7 @@ export const setShoppingListItemChecked = async (
   periodEnd: string,
   checked: boolean
 ): Promise<{ checked: boolean }> => {
-  const res = await fetch(`${API_BASE_URL}/shoppingListItems/checked`, {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/shoppingListItems/checked`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ name, periodStart, periodEnd, checked }),

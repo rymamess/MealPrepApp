@@ -1,5 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
+import { isNetworkError } from '@/services/apiClient';
+import { clearShoppingListOffline } from '@/services/shoppingListOffline';
+import { readJson, removeKey, writeJson } from '@/services/offlineStorage';
 import { AuthUser, fetchMe, loginRequest, registerRequest } from '@/services/authService';
 import { clearToken, getToken, setToken as persistToken } from '@/services/tokenStorage';
 
@@ -11,6 +14,8 @@ type AuthContextValue = {
   register: (email: string, password: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
 };
+
+const USER_CACHE_KEY = 'mealprep_cached_user';
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
@@ -27,9 +32,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const { user: me } = await fetchMe(stored);
           setTokenState(stored);
           setUser(me);
-        } catch {
-          // Token expiré ou invalide : on nettoie et on repart déconnecté.
-          await clearToken();
+          writeJson(USER_CACHE_KEY, me);
+        } catch (err) {
+          if (isNetworkError(err)) {
+            // Hors-ligne (ou serveur en veille) : on ne déconnecte pas, la session est
+            // revalidée par le serveur au prochain appel qui aboutit.
+            setTokenState(stored);
+            setUser(await readJson<AuthUser>(USER_CACHE_KEY));
+          } else {
+            // Token expiré ou invalide : on nettoie et on repart déconnecté.
+            await clearToken();
+            await removeKey(USER_CACHE_KEY);
+          }
         }
       }
       setLoading(false);
@@ -52,6 +66,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await clearToken();
+    await removeKey(USER_CACHE_KEY);
+    await clearShoppingListOffline();
     setTokenState(null);
     setUser(null);
   }, []);

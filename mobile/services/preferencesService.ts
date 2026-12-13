@@ -1,9 +1,9 @@
 import { API_BASE_URL } from "@/constants/config";
-import { authHeaders } from "@/services/apiClient";
+import { authHeaders, fetchWithTimeout } from "@/services/apiClient";
 import { CategoryStoreDefault, IngredientPreference, Store, UserCategory } from "@/types/Preferences";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}/preferences${path}`, {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/preferences${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...(await authHeaders()), ...(init?.headers ?? {}) },
   });

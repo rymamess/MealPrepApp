@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '@/constants/config';
-import { authHeaders } from '@/services/apiClient';
+import { authHeaders, fetchWithTimeout } from '@/services/apiClient';
 
 export type AuthUser = {
   id: string;
@@ -35,9 +35,12 @@ export const loginRequest = async (email: string, password: string): Promise<Aut
 };
 
 export const fetchMe = async (token: string): Promise<{ user: AuthUser }> => {
-  const res = await fetch(`${API_BASE_URL}/auth/me`, {
+  const res = await fetchWithTimeout(`${API_BASE_URL}/auth/me`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  // Serveur indisponible ou en cours de réveil : ce n'est pas une session invalide. Le
+  // TypeError est traité comme une erreur réseau par l'appelant (voir isNetworkError).
+  if (res.status >= 500) throw new TypeError('Serveur indisponible');
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Session invalide');
   return data;
