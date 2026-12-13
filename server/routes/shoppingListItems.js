@@ -100,9 +100,9 @@ router.put("/store-override", async (req, res) => {
     const filter = { userId: req.userId, periodStart: startDate, periodEnd: endDate, itemKey };
 
     if (!store || !store.trim()) {
-      // Ne supprime le document que s'il ne porte pas non plus un état coché à conserver.
+      // Ne supprime le document que s'il ne porte pas non plus un état coché ou une quantité modifiée à conserver.
       const existing = await ShoppingListItemOverride.findOne(filter);
-      if (existing?.checked) {
+      if (existing?.checked || existing?.quantity != null) {
         existing.store = undefined;
         await existing.save();
       } else {
@@ -149,12 +149,86 @@ router.put("/checked", async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
-    // Pas de magasin ponctuel et plus coché : plus rien à retenir pour cet item, on nettoie.
-    if (!isChecked && !updated.store) {
+    // Pas de magasin ponctuel, plus coché, pas de quantité modifiée : plus rien à retenir, on nettoie.
+    if (!isChecked && !updated.store && updated.quantity == null) {
       await ShoppingListItemOverride.deleteOne(filter);
     }
 
     res.json({ checked: isChecked });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 🔹 PUT modifier à la main la quantité d'un item de liste de courses (issu des recettes), pour la
+// période donnée uniquement. La valeur calculée automatiquement reste exposée par GET
+// /mealPlan/shopping-list (`autoQuantity`) et la ligne est marquée `quantityEdited`.
+// `quantity` null/absent rétablit la valeur automatique.
+router.put("/quantity", async (req, res) => {
+  try {
+    const { name, periodStart, periodEnd, quantity, unit } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: "Name is required" });
+    }
+
+    const startDate = parseISODateUTC(periodStart, "start");
+    const endDate = parseISODateUTC(periodEnd, "end");
+    if (!startDate || !endDate) {
+      return res.status(400).json({ error: "Invalid periodStart or periodEnd" });
+    }
+
+    const itemKey = name.trim().toLowerCase();
+    const filter = { userId: req.userId, periodStart: startDate, periodEnd: endDate, itemKey };
+
+    if (quantity == null) {
+      const existing = await ShoppingListItemOverride.findOne(filter);
+      if (existing) {
+        existing.quantity = undefined;
+        existing.unit = undefined;
+        if (!existing.store && !existing.checked) {
+          await ShoppingListItemOverride.deleteOne(filter);
+        } else {
+          await existing.save();
+        }
+      }
+      return res.json({ quantity: null });
+    }
+
+    if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0) {
+      return res.status(400).json({ error: "quantity must be greater than 0" });
+    }
+    if (!UNITS.includes(unit) || unit === "au goût") {
+      return res.status(400).json({ error: "Invalid unit" });
+    }
+
+    await ShoppingListItemOverride.findOneAndUpdate(
+      filter,
+      { $set: { quantity, unit } },
+      { upsert: true, setDefaultsOnInsert: true, runValidators: true }
+    );
+    res.json({ quantity, unit });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 🔹 PUT modifier la quantité d'un item ajouté manuellement (et lui seul : la quantité d'une
+// ligne issue des recettes se modifie via PUT /quantity).
+router.put("/:id", async (req, res) => {
+  try {
+    const { quantity } = req.body;
+    if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0) {
+      return res.status(400).json({ error: "quantity must be greater than 0" });
+    }
+
+    const updated = await ManualShoppingItem.findOneAndUpdate(
+      { _id: req.params.id, userId: req.userId },
+      { $set: { quantity } },
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ error: "ManualShoppingItem not found" });
+    res.json(updated);
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

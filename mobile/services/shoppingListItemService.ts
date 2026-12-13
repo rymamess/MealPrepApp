@@ -64,3 +64,30 @@ export const setShoppingListItemChecked = async (
   if (!res.ok) throw new Error("Impossible de mettre à jour cet item");
   return res.json();
 };
+
+// 🔹 Modifie à la main la quantité d'une ligne issue des recettes, pour cette période uniquement.
+// `quantity = null` rétablit la valeur calculée automatiquement.
+export const setShoppingListItemQuantity = async (
+  name: string,
+  periodStart: string,
+  periodEnd: string,
+  quantity: number | null,
+  unit?: string
+): Promise<void> => {
+  const res = await fetch(`${API_BASE_URL}/shoppingListItems/quantity`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ name, periodStart, periodEnd, quantity, unit }),
+  });
+  if (!res.ok) throw new Error("Impossible de modifier la quantité");
+};
+
+// 🔹 Modifie la quantité d'un article ajouté manuellement.
+export const updateManualShoppingItemQuantity = async (id: string, quantity: number): Promise<void> => {
+  const res = await fetch(`${API_BASE_URL}/shoppingListItems/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ quantity }),
+  });
+  if (!res.ok) throw new Error("Impossible de modifier la quantité");
+};

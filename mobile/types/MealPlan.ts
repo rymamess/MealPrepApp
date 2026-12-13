@@ -37,4 +37,9 @@ export type ShoppingListItem = {
   store: string | null;
   // Coché, persisté côté serveur pour cette période (voir shoppingListItemService).
   checked: boolean;
+  // true quand la quantité a été saisie à la main (et non calculée depuis les recettes) ;
+  // `autoQuantity` / `autoUnit` donnent alors la valeur calculée automatiquement.
+  quantityEdited?: boolean;
+  autoQuantity?: number;
+  autoUnit?: string;
 };

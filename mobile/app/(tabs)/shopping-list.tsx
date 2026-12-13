@@ -17,7 +17,9 @@ import {
   createManualShoppingItem,
   deleteManualShoppingItem,
   setShoppingListItemChecked,
+  setShoppingListItemQuantity,
   setShoppingListItemStoreOverride,
+  updateManualShoppingItemQuantity,
 } from '@/services/shoppingListItemService';
 import { ShoppingListItem } from '@/types/MealPlan';
 import { Unit, UNITS } from '@/types/Meal';
@@ -29,6 +31,17 @@ const UNIT_OPTIONS = UNITS.map((unit) => ({ label: unit, value: unit }));
 const UNASSIGNED_STORE = 'Non classé';
 
 type PendingIngredient = { name: string; category: IngredientCategory };
+
+// Unités entre lesquelles on peut basculer en modifiant une quantité sans changer de nature
+// (g ↔ kg, ml ↔ l) ; toute autre unité reste fixe.
+function unitChoicesFor(unit: string): Unit[] {
+  if (unit === 'g' || unit === 'kg') return ['g', 'kg'];
+  if (unit === 'ml' || unit === 'l') return ['ml', 'l'];
+  return [unit as Unit];
+}
+
+const formatQuantityText = (quantity: number, unit: string) =>
+  unit === 'au goût' ? 'au goût' : `${quantity} ${unit}`;
 type ViewMode = 'category' | 'store';
 
 export default function ShoppingListScreen() {
@@ -49,6 +62,11 @@ export default function ShoppingListScreen() {
   const [submittingManual, setSubmittingManual] = useState(false);
   const [storeMenuItem, setStoreMenuItem] = useState<ShoppingListItem | null>(null);
   const [movingItem, setMovingItem] = useState(false);
+  // Modification manuelle de la quantité d'une ligne.
+  const [editingItem, setEditingItem] = useState<ShoppingListItem | null>(null);
+  const [editQuantity, setEditQuantity] = useState('');
+  const [editUnit, setEditUnit] = useState<Unit>('unité');
+  const [savingQuantity, setSavingQuantity] = useState(false);
   // Ligne vide en fin de section pour ajouter un article en texte libre : un brouillon par section.
   const [quickAddDrafts, setQuickAddDrafts] = useState<Record<string, string>>({});
 
@@ -185,6 +203,56 @@ export default function ShoppingListScreen() {
       await Share.share({ message });
     } catch (err) {
       Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de partager la liste');
+    }
+  };
+
+  const openQuantityEditor = (item: ShoppingListItem) => {
+    setEditQuantity(String(item.quantity).replace('.', ','));
+    setEditUnit(item.unit as Unit);
+    setEditingItem(item);
+  };
+
+  // Une ligne ajoutée à la main (source « manual ») voit sa quantité mise à jour directement ;
+  // une ligne issue des recettes reçoit une quantité « modifiée à la main » qui remplace la
+  // valeur calculée (et reste signalée comme telle).
+  const handleSaveQuantity = async () => {
+    if (!editingItem) return;
+    const quantity = parseFloat(editQuantity.replace(',', '.'));
+    if (!quantity || quantity <= 0) {
+      Alert.alert('Erreur', 'La quantité doit être supérieure à 0');
+      return;
+    }
+    if (quantity === editingItem.quantity && editUnit === editingItem.unit) {
+      setEditingItem(null);
+      return;
+    }
+    try {
+      setSavingQuantity(true);
+      if (editingItem.source === 'manual' && editingItem.id) {
+        await updateManualShoppingItemQuantity(editingItem.id, quantity);
+      } else {
+        await setShoppingListItemQuantity(editingItem.name, periodStart, periodEnd, quantity, editUnit);
+      }
+      setEditingItem(null);
+      await load(true);
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de modifier la quantité');
+    } finally {
+      setSavingQuantity(false);
+    }
+  };
+
+  const handleResetQuantity = async () => {
+    if (!editingItem) return;
+    try {
+      setSavingQuantity(true);
+      await setShoppingListItemQuantity(editingItem.name, periodStart, periodEnd, null);
+      setEditingItem(null);
+      await load(true);
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de rétablir la valeur automatique');
+    } finally {
+      setSavingQuantity(false);
     }
   };
 
@@ -336,11 +404,45 @@ export default function ShoppingListScreen() {
                       >
                         {isChecked ? <Text style={[styles.checkmark, { color: contrastColor }]}>✓</Text> : null}
                       </View>
-                      <Text
-                        style={[styles.itemLabel, { color: theme.text }, isChecked && styles.itemLabelChecked]}
-                      >
-                        {item.name} — {item.quantity} {item.unit}
-                      </Text>
+                      <View style={styles.itemTextBlock}>
+                        <Text
+                          style={[styles.itemLabel, { color: theme.text }, isChecked && styles.itemLabelChecked]}
+                        >
+                          {item.name}
+                        </Text>
+                        {item.quantityEdited && item.autoQuantity != null && item.autoUnit ? (
+                          <Text style={[styles.itemEditedNote, { color: theme.tint }]}>
+                            Modifié à la main · auto : {formatQuantityText(item.autoQuantity, item.autoUnit)}
+                          </Text>
+                        ) : null}
+                      </View>
+                      {item.unit === 'au goût' ? (
+                        <Text style={[styles.quantityChipLabel, { color: `${theme.text}99` }]}>au goût</Text>
+                      ) : (
+                        <Pressable
+                          style={[
+                            styles.quantityChip,
+                            { borderColor: item.quantityEdited ? theme.tint : theme.border },
+                            item.quantityEdited && { backgroundColor: `${theme.tint}22` },
+                          ]}
+                          onPress={() => openQuantityEditor(item)}
+                          hitSlop={6}
+                          accessibilityLabel={`Modifier la quantité de ${item.name}`}
+                        >
+                          {item.quantityEdited ? (
+                            <MaterialCommunityIcons name="pencil" size={12} color={theme.tint} />
+                          ) : null}
+                          <Text
+                            style={[
+                              styles.quantityChipLabel,
+                              { color: item.quantityEdited ? theme.tint : theme.text },
+                              isChecked && styles.itemLabelChecked,
+                            ]}
+                          >
+                            {formatQuantityText(item.quantity, item.unit)}
+                          </Text>
+                        </Pressable>
+                      )}
                       {item.id ? (
                         <Pressable onPress={() => handleRemoveManual(item)} hitSlop={8}>
                           <Text style={[styles.removeLabel, { color: '#d64545' }]}>Retirer</Text>
@@ -411,6 +513,64 @@ export default function ShoppingListScreen() {
                 {submittingManual ? 'Ajout…' : 'Ajouter à la liste'}
               </Text>
             </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={editingItem !== null} transparent animationType="fade" onRequestClose={() => setEditingItem(null)}>
+        <Pressable style={styles.quantityBackdrop} onPress={() => setEditingItem(null)}>
+          <Pressable
+            style={[styles.quantityCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <Text style={[styles.quantityTitle, { color: theme.text }]}>{editingItem?.name}</Text>
+            <View style={styles.quantityRow}>
+              <TextInput
+                style={[styles.quantityInput, { borderColor: theme.border, color: theme.text }]}
+                keyboardType="decimal-pad"
+                value={editQuantity}
+                onChangeText={(text) => setEditQuantity(text.replace(/[^0-9.,]/g, ''))}
+                selectTextOnFocus
+                autoFocus
+              />
+              <View style={styles.quantityUnit}>
+                {editingItem && editingItem.source !== 'manual' && unitChoicesFor(editingItem.unit).length > 1 ? (
+                  <SelectField
+                    value={editUnit}
+                    options={unitChoicesFor(editingItem.unit).map((unit) => ({ label: unit, value: unit }))}
+                    onChange={setEditUnit}
+                  />
+                ) : (
+                  <Text style={[styles.fixedUnit, { color: theme.text }]}>{editingItem?.unit}</Text>
+                )}
+              </View>
+            </View>
+
+            {editingItem?.quantityEdited && editingItem.autoQuantity != null && editingItem.autoUnit ? (
+              <Text style={[styles.editHint, { color: `${theme.text}99` }]}>
+                Valeur calculée automatiquement : {formatQuantityText(editingItem.autoQuantity, editingItem.autoUnit)}
+              </Text>
+            ) : editingItem?.source !== 'manual' ? (
+              <Text style={[styles.editHint, { color: `${theme.text}99` }]}>
+                Cette quantité vient de tes recettes. Ta valeur la remplacera pour cette période.
+              </Text>
+            ) : null}
+
+            <Pressable
+              style={[styles.quantitySubmit, { backgroundColor: theme.tint, opacity: savingQuantity ? 0.6 : 1 }]}
+              onPress={handleSaveQuantity}
+              disabled={savingQuantity}
+            >
+              <Text style={[styles.quantitySubmitLabel, { color: getContrastTextColor(theme.tint) }]}>
+                {savingQuantity ? 'Enregistrement…' : 'Enregistrer'}
+              </Text>
+            </Pressable>
+
+            {editingItem?.quantityEdited ? (
+              <Pressable onPress={handleResetQuantity} disabled={savingQuantity} hitSlop={8}>
+                <Text style={[styles.resetLabel, { color: theme.tint }]}>Rétablir la valeur automatique</Text>
+              </Pressable>
+            ) : null}
           </Pressable>
         </Pressable>
       </Modal>
@@ -551,6 +711,42 @@ const styles = StyleSheet.create({
   checkmark: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  itemTextBlock: {
+    flex: 1,
+    gap: 2,
+  },
+  itemEditedNote: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  quantityChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  quantityChipLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  fixedUnit: {
+    fontSize: 15,
+    fontWeight: '600',
+    textAlign: 'center',
+    paddingVertical: 12,
+  },
+  editHint: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  resetLabel: {
+    textAlign: 'center',
+    fontSize: 14,
+    fontWeight: '600',
   },
   itemLabel: {
     fontSize: 15,

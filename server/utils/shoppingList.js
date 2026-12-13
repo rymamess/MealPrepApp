@@ -97,6 +97,11 @@ function aggregate(items) {
 // minuscules et par nom de catégorie, respectivement. `itemOverrides` est une Map
 // indexée par nom d'ingrédient en minuscules vers le document ShoppingListItemOverride
 // correspondant (optionnelle).
+// 4. Quantité : si l'utilisateur a saisi une quantité (ShoppingListItemOverride.quantity/unit)
+//    dans la même famille d'unités que la ligne (g/kg, ml/l, ou unité identique), elle remplace
+//    la valeur calculée ; la valeur automatique reste exposée (`autoQuantity`/`autoUnit`) et la
+//    ligne est marquée `quantityEdited`. Une saisie égale à la valeur automatique n'est pas
+//    considérée comme une modification.
 export function applyUserPreferences(items, { ingredientPrefs, categoryStores, itemOverrides }) {
   return items.map((item) => {
     const pref = ingredientPrefs.get(item.name);
@@ -104,8 +109,53 @@ export function applyUserPreferences(items, { ingredientPrefs, categoryStores, i
     const override = itemOverrides?.get(item.name);
     const store = override?.store || pref?.store || categoryStores.get(category) || null;
     const checked = Boolean(override?.checked);
-    return { ...item, category, store, checked };
+    return { ...item, ...applyQuantityOverride(item, override), category, store, checked };
   });
+}
+
+function unitFamily(unit) {
+  if (MASS_UNITS.includes(unit)) return 'mass';
+  if (VOLUME_UNITS.includes(unit)) return 'volume';
+  return `unit:${unit}`;
+}
+
+// Quantité exprimée dans l'unité de base de sa famille (g, ml, ou l'unité elle-même).
+function toBase(quantity, unit) {
+  if (unit === 'kg') return quantity * 1000;
+  if (unit === 'l') return quantity * 1000;
+  return quantity;
+}
+
+// Même présentation que l'agrégation : bascule en kg / l à partir de 1000 g / ml.
+function normalizeQuantity(quantity, unit) {
+  if (unit === 'g' || unit === 'kg') {
+    const grams = toBase(quantity, unit);
+    return grams >= 1000 ? { quantity: +(grams / 1000).toFixed(2), unit: 'kg' } : { quantity: +grams.toFixed(2), unit: 'g' };
+  }
+  if (unit === 'ml' || unit === 'l') {
+    const ml = toBase(quantity, unit);
+    return ml >= 1000 ? { quantity: +(ml / 1000).toFixed(2), unit: 'l' } : { quantity: +ml.toFixed(2), unit: 'ml' };
+  }
+  return { quantity, unit };
+}
+
+function applyQuantityOverride(item, override) {
+  const notEdited = { quantityEdited: false };
+  if (!override || override.quantity == null || !override.unit) return notEdited;
+  if (item.unit === 'au goût' || unitFamily(item.unit) !== unitFamily(override.unit)) return notEdited;
+
+  const overrideBase = toBase(override.quantity, override.unit);
+  const autoBase = toBase(item.quantity, item.unit);
+  if (Math.abs(overrideBase - autoBase) < 1e-6) return notEdited;
+
+  const displayed = normalizeQuantity(override.quantity, override.unit);
+  return {
+    quantity: displayed.quantity,
+    unit: displayed.unit,
+    quantityEdited: true,
+    autoQuantity: item.quantity,
+    autoUnit: item.unit,
+  };
 }
 
 // Retourne une liste plate d'items {name, category, quantity, unit, source, id?},

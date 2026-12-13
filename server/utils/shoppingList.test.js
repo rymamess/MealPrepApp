@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeShoppingList } from './shoppingList.js';
+import { computeShoppingList, applyUserPreferences } from './shoppingList.js';
 
 function entry({ servings, recipeServings, ingredients = [], spices = [] }) {
   return {
@@ -109,4 +109,68 @@ test('keeps a manual item separate from a recipe ingredient of the same name but
     [manual({ id: 'm1', name: 'Farine', category: 'Grains', quantity: 1, unit: 'unité' })]
   );
   assert.equal(result.length, 2);
+});
+
+// --- Quantités modifiées à la main (applyUserPreferences) ---
+
+const prefs = { ingredientPrefs: new Map(), categoryStores: new Map() };
+const withOverride = (items, overrides) =>
+  applyUserPreferences(items, { ...prefs, itemOverrides: new Map(Object.entries(overrides)) });
+const farine = () => ({ name: 'farine', quantity: 500, unit: 'g', category: 'Grains', source: 'recipe' });
+
+test('sans override de quantité, la ligne n\'est pas marquée comme modifiée', () => {
+  const [item] = withOverride([farine()], {});
+  assert.equal(item.quantityEdited, false);
+  assert.equal(item.quantity, 500);
+  assert.equal(item.autoQuantity, undefined);
+});
+
+test('une quantité saisie remplace la valeur calculée et conserve la valeur automatique', () => {
+  const [item] = withOverride([farine()], { farine: { quantity: 750, unit: 'g' } });
+  assert.equal(item.quantityEdited, true);
+  assert.equal(item.quantity, 750);
+  assert.equal(item.unit, 'g');
+  assert.equal(item.autoQuantity, 500);
+  assert.equal(item.autoUnit, 'g');
+});
+
+test('une saisie en kg est appliquée à une ligne en g, avec la même présentation que l\'agrégation', () => {
+  const [item] = withOverride([farine()], { farine: { quantity: 1.5, unit: 'kg' } });
+  assert.equal(item.quantityEdited, true);
+  assert.equal(item.quantity, 1.5);
+  assert.equal(item.unit, 'kg');
+  const [small] = withOverride([farine()], { farine: { quantity: 0.25, unit: 'kg' } });
+  assert.equal(small.quantity, 250);
+  assert.equal(small.unit, 'g');
+});
+
+test('une saisie égale à la valeur automatique n\'est pas considérée comme une modification', () => {
+  const [item] = withOverride([farine()], { farine: { quantity: 0.5, unit: 'kg' } });
+  assert.equal(item.quantityEdited, false);
+  assert.equal(item.quantity, 500);
+});
+
+test('une saisie dans une autre famille d\'unités est ignorée', () => {
+  const [item] = withOverride([farine()], { farine: { quantity: 3, unit: 'unité' } });
+  assert.equal(item.quantityEdited, false);
+  assert.equal(item.quantity, 500);
+});
+
+test('l\'override ne touche que la ligne de la même famille d\'unités', () => {
+  const items = [
+    { name: 'lait', quantity: 1, unit: 'l', category: 'Dairy', source: 'recipe' },
+    { name: 'lait', quantity: 2, unit: 'unité', category: 'Dairy', source: 'recipe' },
+  ];
+  const [liquid, pieces] = withOverride(items, { lait: { quantity: 3, unit: 'unité' } });
+  assert.equal(liquid.quantityEdited, false);
+  assert.equal(pieces.quantityEdited, true);
+  assert.equal(pieces.quantity, 3);
+});
+
+test('« au goût » n\'est jamais modifiée par un override', () => {
+  const [item] = withOverride(
+    [{ name: 'sel', quantity: 0, unit: 'au goût', category: 'Spices', source: 'recipe' }],
+    { sel: { quantity: 2, unit: 'au goût' } }
+  );
+  assert.equal(item.quantityEdited, false);
 });

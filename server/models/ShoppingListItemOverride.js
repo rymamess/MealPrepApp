@@ -1,10 +1,11 @@
 import mongoose from "mongoose";
+import { UNITS } from "./Meal.js";
 
 // Override ponctuel d'un item de liste de courses, pour une période donnée uniquement —
 // ne modifie pas les défauts persistants (UserIngredientPreference, UserCategoryStore)
 // gérés dans server/routes/preferences.js. Un même document peut porter le magasin
-// ponctuel (`store`) et/ou l'état coché (`checked`) ; ni l'un ni l'autre n'est requis
-// puisqu'un doc peut exister pour un seul des deux.
+// ponctuel (`store`), l'état coché (`checked`) et/ou une quantité modifiée à la main
+// (`quantity` + `unit`) ; aucun n'est requis puisqu'un doc peut exister pour un seul d'entre eux.
 const ShoppingListItemOverrideSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
   periodStart: { type: Date, required: true },
@@ -12,6 +13,10 @@ const ShoppingListItemOverrideSchema = new mongoose.Schema({
   itemKey: { type: String, required: true, trim: true }, // nom normalisé (trim+lowercase), même clé que l'agrégation dans utils/shoppingList.js
   store: { type: String, trim: true },
   checked: { type: Boolean, default: false },
+  // Quantité saisie à la main : remplace la valeur calculée automatiquement pour cette période
+  // (voir applyUserPreferences). Absente tant que l'utilisateur n'a rien modifié.
+  quantity: { type: Number, min: 0 },
+  unit: { type: String, enum: UNITS },
 });
 
 ShoppingListItemOverrideSchema.index({ userId: 1, periodStart: 1, periodEnd: 1, itemKey: 1 }, { unique: true });
