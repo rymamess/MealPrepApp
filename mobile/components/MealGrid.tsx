@@ -15,6 +15,8 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 
 const SPACING = 20;
 const MIN_CARD_WIDTH = 200;
+// Espacement vertical entre cartes selon l'affichage (compact : lignes plus serrées).
+const COMPACT_SPACING = 10;
 
 type MealGridProps<T> = {
   data: T[];
@@ -27,6 +29,11 @@ type MealGridProps<T> = {
   emptyState?: React.ReactNode;
   onRetry?: () => void;
   scrollToKey?: string;
+  // Force le nombre de colonnes (ex. 2 pour la grille). Par défaut : selon la largeur de l'écran.
+  columns?: number;
+  // Largeur minimale d'une carte pour le calcul automatique des colonnes (défaut : 200).
+  minCardWidth?: number;
+  compact?: boolean;
 };
 
 export function MealGrid<T>({
@@ -40,6 +47,9 @@ export function MealGrid<T>({
   emptyState,
   onRetry,
   scrollToKey,
+  columns,
+  minCardWidth = MIN_CARD_WIDTH,
+  compact = false,
 }: MealGridProps<T>) {
   const { width } = useWindowDimensions();
   const colorScheme = useColorScheme();
@@ -48,8 +58,9 @@ export function MealGrid<T>({
   const scrolledKeyRef = useRef<string | undefined>(undefined);
 
   const numColumns = useMemo(() => {
-    return Math.max(1, Math.floor((width - SPACING) / (MIN_CARD_WIDTH + SPACING)));
-  }, [width]);
+    if (columns) return columns;
+    return Math.max(1, Math.floor((width - SPACING) / (minCardWidth + SPACING)));
+  }, [width, columns, minCardWidth]);
 
   const cardWidth = useMemo(() => {
     return (width - SPACING * (numColumns + 1)) / numColumns;
@@ -108,16 +119,17 @@ export function MealGrid<T>({
   return (
     <FlatList
       ref={listRef}
-      key={numColumns}
+      key={`${numColumns}-${compact ? 'c' : 'n'}`}
       data={dataWithPlaceholders}
       keyExtractor={(item, index) => (item ? keyExtractor(item, index) : `placeholder-${index}`)}
       numColumns={numColumns}
       renderItem={({ item }) => {
+        const wrapperStyle = [styles.cardWrapper, compact && { marginBottom: COMPACT_SPACING }, { width: cardWidth }];
         if (!item) {
-          return <View style={[styles.cardWrapper, { width: cardWidth }]} />;
+          return <View style={wrapperStyle} />;
         }
 
-        return <View style={[styles.cardWrapper, { width: cardWidth }]}>{renderItem(item)}</View>;
+        return <View style={wrapperStyle}>{renderItem(item)}</View>;
       }}
       contentContainerStyle={styles.listContent}
       columnWrapperStyle={numColumns > 1 ? styles.columnWrapper : undefined}

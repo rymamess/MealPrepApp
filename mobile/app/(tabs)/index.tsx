@@ -5,6 +5,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { MealCard } from '@/components/MealCard';
 import { MealFilterModal } from '@/components/MealFilterModal';
+import { MealDisplayModeButton } from '@/components/MealDisplayModeButton';
 import { MealGrid } from '@/components/MealGrid';
 import { SearchInput } from '@/components/SearchInput';
 import { ThemedView } from '@/components/themed-view';
@@ -12,6 +13,7 @@ import { UserMealActions } from '@/components/UserMealActions';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
+import { useMealDisplayMode } from '@/hooks/useMealDisplayMode';
 import { fetchMeals, toggleFavoriteMeal } from '@/services/mealService';
 import { deleteUserMeal, getUserMeals } from '@/services/userMealService';
 import { Meal } from '@/types/Meal';
@@ -36,6 +38,10 @@ export default function HomeScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
   const [segment, setSegment] = useState<SegmentKey>('personal');
+  // Un mode d'affichage mémorisé par onglet.
+  const discoverDisplay = useMealDisplayMode('discover');
+  const personalDisplay = useMealDisplayMode('personal');
+  const display = segment === 'discover' ? discoverDisplay : personalDisplay;
   const [search, setSearch] = useState('');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [filters, setFilters] = useState<MealFilters>(DEFAULT_MEAL_FILTERS);
@@ -114,23 +120,42 @@ export default function HomeScreen() {
   const renderCard = (meal: Meal) => {
     if (segment === 'personal') {
       const userMeal = meal as UserMeal;
+      const edit = () => router.push({ pathname: '/userMeals/edit/[id]', params: { id: userMeal._id } });
       return (
         <MealCard
           meal={userMeal}
+          variant={display.mode}
           onPress={() => handleOpenUserMeal(userMeal._id)}
           isFavorite={userMeal.isFavorite}
           onToggleFavorite={() => handleToggleFavorite(userMeal)}
+          // Liste : boutons sous la carte. Grille / compact : appui long (pas de place pour un pied de carte).
           footer={
-            <UserMealActions
-              onEdit={() => router.push({ pathname: '/userMeals/edit/[id]', params: { id: userMeal._id } })}
-              onDelete={() => confirmDelete(userMeal._id)}
-            />
+            display.mode === 'list' ? (
+              <UserMealActions onEdit={edit} onDelete={() => confirmDelete(userMeal._id)} />
+            ) : undefined
+          }
+          onLongPress={
+            display.mode === 'list'
+              ? undefined
+              : () =>
+                  Alert.alert(userMeal.name, undefined, [
+                    { text: 'Modifier', onPress: edit },
+                    { text: 'Supprimer', style: 'destructive', onPress: () => confirmDelete(userMeal._id) },
+                    { text: 'Annuler', style: 'cancel' },
+                  ])
           }
         />
       );
     }
 
-    return <MealCard meal={meal} isFavorite={meal.isFavorite} onToggleFavorite={() => handleToggleFavorite(meal)} />;
+    return (
+      <MealCard
+        meal={meal}
+        variant={display.mode}
+        isFavorite={meal.isFavorite}
+        onToggleFavorite={() => handleToggleFavorite(meal)}
+      />
+    );
   };
 
   const emptyState = search.trim()
@@ -192,8 +217,9 @@ export default function HomeScreen() {
 
       <View style={styles.searchWrapper}>
         <View style={{ flex: 1 }}>
-          <SearchInput value={search} onChangeText={setSearch} placeholder="Rechercher une recette…" />
+          <SearchInput value={search} onChangeText={setSearch} placeholder="Rechercher…" />
         </View>
+        <MealDisplayModeButton mode={display.mode} onChange={display.setMode} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Filtrer les recettes"
@@ -246,6 +272,9 @@ export default function HomeScreen() {
         onRetry={activeCollection.retry}
         emptyState={emptyState}
         scrollToKey={segment === 'personal' ? scrollToId : undefined}
+        columns={display.mode === 'compact' ? 1 : undefined}
+        minCardWidth={display.mode === 'grid' ? 150 : undefined}
+        compact={display.mode === 'compact'}
       />
     </ThemedView>
   );

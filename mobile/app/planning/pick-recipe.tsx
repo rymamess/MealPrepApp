@@ -6,12 +6,14 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { MealCard } from '@/components/MealCard';
 import { MealFilterModal } from '@/components/MealFilterModal';
+import { MealDisplayModeButton } from '@/components/MealDisplayModeButton';
 import { MealGrid } from '@/components/MealGrid';
 import { SearchInput } from '@/components/SearchInput';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
+import { useMealDisplayMode } from '@/hooks/useMealDisplayMode';
 import { fetchMeals, toggleFavoriteMeal } from '@/services/mealService';
 import { getUserMeals } from '@/services/userMealService';
 import { Meal } from '@/types/Meal';
@@ -33,6 +35,10 @@ export default function PickRecipeScreen() {
   }>();
 
   const [segment, setSegment] = useState<SegmentKey>('personal');
+  // Mêmes préférences d'affichage que l'écran Recettes (un mode mémorisé par onglet).
+  const discoverDisplay = useMealDisplayMode('discover');
+  const personalDisplay = useMealDisplayMode('personal');
+  const display = segment === 'discover' ? discoverDisplay : personalDisplay;
   const [search, setSearch] = useState('');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [filters, setFilters] = useState<MealFilters>(DEFAULT_MEAL_FILTERS);
@@ -104,8 +110,9 @@ export default function PickRecipeScreen() {
 
       <View style={styles.searchWrapper}>
         <View style={{ flex: 1 }}>
-          <SearchInput value={search} onChangeText={setSearch} placeholder="Rechercher une recette…" />
+          <SearchInput value={search} onChangeText={setSearch} placeholder="Rechercher…" />
         </View>
+        <MealDisplayModeButton mode={display.mode} onChange={display.setMode} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Filtrer les recettes"
@@ -155,6 +162,7 @@ export default function PickRecipeScreen() {
         renderItem={(item) => (
           <MealCard
             meal={item}
+            variant={display.mode}
             onPress={() => handlePick(item._id)}
             isFavorite={item.isFavorite}
             onToggleFavorite={() => handleToggleFavorite(item)}
@@ -163,6 +171,9 @@ export default function PickRecipeScreen() {
         refreshing={activeCollection.refreshing}
         onRefresh={activeCollection.refresh}
         onRetry={activeCollection.retry}
+        columns={display.mode === 'compact' ? 1 : undefined}
+        minCardWidth={display.mode === 'grid' ? 150 : undefined}
+        compact={display.mode === 'compact'}
         emptyState={
           <Text style={{ color: theme.text, textAlign: 'center' }}>
             {search.trim() ? `Aucun résultat pour « ${search.trim()} »` : 'Aucune recette disponible.'}
