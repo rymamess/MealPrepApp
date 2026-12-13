@@ -130,6 +130,16 @@ export default function PlanningScreen() {
     });
   };
 
+  const handleOpen = (entry: MealPlanEntry) => {
+    const recipe = entry.itemId;
+    if (!recipe || typeof recipe !== 'object') return;
+    if (entry.itemType === 'UserMeal') {
+      router.push({ pathname: '/userMeals/[id]', params: { id: recipe._id } });
+    } else {
+      router.push({ pathname: '/meals/[id]', params: { id: recipe._id } });
+    }
+  };
+
   const handleEdit = (entry: MealPlanEntry) => {
     router.push({
       pathname: '/planning/configure-entry',
@@ -202,7 +212,13 @@ export default function PlanningScreen() {
                     const recipeName = recipe && typeof recipe === 'object' ? recipe.name : null;
                     return (
                       <View key={entry._id} style={[styles.entryRow, { borderColor: theme.border }]}>
-                        <View style={styles.entryInfo}>
+                        <Pressable
+                          style={styles.entryInfo}
+                          onPress={() => handleOpen(entry)}
+                          disabled={!recipeName}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Ouvrir la recette ${recipeName ?? ''}`}
+                        >
                           <Text style={[styles.entryName, { color: theme.text }]} numberOfLines={1}>
                             {recipeName ?? 'Recette supprimée'}
                           </Text>
@@ -210,7 +226,7 @@ export default function PlanningScreen() {
                             {entry.servings} portion{entry.servings > 1 ? 's' : ''}
                             {entry.plannedDay ? ` · ${formatDayLabel(parseISODate(entry.plannedDay))} ${parseISODate(entry.plannedDay).getDate()}` : ''}
                           </Text>
-                        </View>
+                        </Pressable>
                         <View style={styles.entryActions}>
                           <Pressable onPress={() => handleEdit(entry)} hitSlop={8}>
                             <Text style={[styles.actionLabel, { color: theme.tint }]}>Modifier</Text>
