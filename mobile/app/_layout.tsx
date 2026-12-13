@@ -5,6 +5,7 @@ import 'react-native-reanimated';
 
 import { AppLoadingScreen } from '@/components/AppLoadingScreen';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { PlanningPeriodProvider } from '@/contexts/PlanningPeriodContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 function RootNavigator() {
@@ -48,7 +49,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-          <RootNavigator />
+          <PlanningPeriodProvider>
+            <RootNavigator />
+          </PlanningPeriodProvider>
           <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
         </ThemeProvider>
       </AuthProvider>
