@@ -206,6 +206,20 @@ router.put("/:id", async (req, res) => {
 });
 
 // 🔹 DELETE a meal plan entry
+// 🔹 DELETE reset : supprime toutes les entrées affichées pour une plage (celles dont la période
+// chevauche [start, end], comme GET /). Doit rester déclarée avant "/:id". Les articles ajoutés
+// à la main dans la liste de courses ne sont pas touchés.
+router.delete("/period", async (req, res) => {
+  try {
+    const range = parseQueryRange(req, res);
+    if (!range) return;
+    const result = await MealPlanEntry.deleteMany(overlapFilter(req.userId, range.startDate, range.endDate));
+    res.json({ deleted: result.deletedCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.delete("/:id", async (req, res) => {
   try {
     const deleted = await MealPlanEntry.findOneAndDelete({ _id: req.params.id, userId: req.userId });

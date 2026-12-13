@@ -11,7 +11,7 @@ import { usePlanningPeriod } from '@/contexts/PlanningPeriodContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
 import { isNetworkError } from '@/services/apiClient';
-import { deleteMealPlanEntry, fetchMealPlan } from '@/services/mealPlanService';
+import { deleteMealPlanEntry, fetchMealPlan, resetMealPlanPeriod } from '@/services/mealPlanService';
 import { MealPlanEntry, MealType } from '@/types/MealPlan';
 import { formatDayLabel, parseISODate } from '@/utils/week';
 
@@ -93,6 +93,36 @@ export default function PlanningScreen() {
     ]);
   };
 
+  const handleReset = () => {
+    const n = data.length;
+    Alert.alert(
+      'Réinitialiser la période',
+      `Retirer les ${n} repas de cette période (du ${parseISODate(periodStart).toLocaleDateString('fr-FR')} au ${parseISODate(periodEnd).toLocaleDateString('fr-FR')}) ? Cette action est irréversible.`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Tout retirer',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await resetMealPlanPeriod(periodStart, periodEnd);
+              refresh();
+            } catch (err) {
+              Alert.alert(
+                'Erreur',
+                isNetworkError(err)
+                  ? 'Pas de connexion : impossible de réinitialiser pour le moment.'
+                  : err instanceof Error
+                    ? err.message
+                    : 'Impossible de réinitialiser cette période'
+              );
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleDuplicate = () => {
     router.push({
       pathname: '/planning/duplicate',
@@ -142,10 +172,16 @@ export default function PlanningScreen() {
       ) : (
         <ScrollView contentContainerStyle={styles.groups}>
           {data.length > 0 && !offlineSavedAt ? (
-            <Pressable onPress={handleDuplicate} hitSlop={8} style={styles.duplicateButton}>
-              <MaterialCommunityIcons name="content-copy" size={16} color={theme.tint} />
-              <Text style={[styles.actionLabel, { color: theme.tint }]}>Dupliquer cette période</Text>
-            </Pressable>
+            <View style={styles.periodActions}>
+              <Pressable onPress={handleReset} hitSlop={8} style={styles.periodAction}>
+                <MaterialCommunityIcons name="delete-sweep-outline" size={18} color="#d64545" />
+                <Text style={[styles.actionLabel, { color: '#d64545' }]}>Réinitialiser</Text>
+              </Pressable>
+              <Pressable onPress={handleDuplicate} hitSlop={8} style={styles.periodAction}>
+                <MaterialCommunityIcons name="content-copy" size={16} color={theme.tint} />
+                <Text style={[styles.actionLabel, { color: theme.tint }]}>Dupliquer</Text>
+              </Pressable>
+            </View>
           ) : null}
           {MEAL_TYPES.map(({ value, label }) => {
             const entries = groupedByMealType.get(value) ?? [];
@@ -197,7 +233,8 @@ export default function PlanningScreen() {
 }
 
 const styles = StyleSheet.create({
-  duplicateButton: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-end' },
+  periodActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 20 },
+  periodAction: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   container: {
     flex: 1,
   },

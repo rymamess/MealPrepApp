@@ -77,3 +77,13 @@ export const duplicateMealPlan = async (
   }
   return res.json();
 };
+
+// Vide une période : supprime tous les repas affichés pour cette plage.
+export const resetMealPlanPeriod = async (start: string, end: string): Promise<{ deleted: number }> => {
+  const res = await fetch(`${API_BASE_URL}/mealPlan/period?start=${start}&end=${end}`, {
+    method: "DELETE",
+    headers: await authHeaders(),
+  });
+  if (!res.ok) throw new Error("Impossible de réinitialiser cette période");
+  return res.json();
+};
