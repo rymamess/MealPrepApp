@@ -24,9 +24,16 @@ export async function fetchWithTimeout(
 }
 
 // Vrai quand la requête n'a pas pu aboutir (pas de réseau, serveur injoignable, délai dépassé),
-// par opposition à une réponse HTTP d'erreur du serveur. fetch rejette avec un TypeError dans
-// le premier cas ; l'abandon par timeout donne une AbortError.
+// par opposition à une réponse HTTP d'erreur du serveur. Selon l'implémentation de fetch
+// (RN classique, expo/fetch, web), l'erreur n'a pas la même forme : TypeError « Network request
+// failed », « fetch failed: The Internet connection appears to be offline », « Failed to fetch »,
+// AbortError pour notre timeout… On reconnaît donc le type, le nom et le message.
+const NETWORK_ERROR_PATTERN =
+  /network request failed|fetch failed|failed to fetch|internet connection|offline|network connection was lost|timed out|could not connect|unable to resolve host|econn|enotfound|load failed|aborted|hors-ligne/i;
+
 export function isNetworkError(err: unknown): boolean {
   if (err instanceof TypeError) return true;
-  return typeof err === 'object' && err !== null && (err as { name?: string }).name === 'AbortError';
+  if (typeof err !== 'object' || err === null) return false;
+  const { name, message } = err as { name?: string; message?: string };
+  return name === 'AbortError' || NETWORK_ERROR_PATTERN.test(message ?? '');
 }
