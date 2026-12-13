@@ -1,5 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+// Préfixe des listes mises en cache par useMealCollection (vidées à la déconnexion).
+export const COLLECTION_CACHE_PREFIX = 'mealprep_cache:';
+
 // Petit stockage JSON local persistant (AsyncStorage sur mobile, localStorage sur web).
 // Contrairement à expo-secure-store, il n'a pas de limite de taille de quelques Ko : il sert
 // aux données mises en cache pour le mode hors-ligne.

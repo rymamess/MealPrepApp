@@ -1,5 +1,5 @@
 import { isNetworkError } from '@/services/apiClient';
-import { readJson, removeByPrefix, removeKey, writeJson } from '@/services/offlineStorage';
+import { COLLECTION_CACHE_PREFIX, readJson, removeByPrefix, removeKey, writeJson } from '@/services/offlineStorage';
 import { setShoppingListItemChecked } from '@/services/shoppingListItemService';
 import { ShoppingListItem } from '@/types/MealPlan';
 import { Store, UserCategory } from '@/types/Preferences';
@@ -128,7 +128,7 @@ export function flushPendingChecks(): Promise<number> {
   return flushing;
 }
 
-// À appeler à la déconnexion : le cache appartient à l'utilisateur précédent.
+// À appeler à la déconnexion (liste de courses, planning) : le cache appartient à l'utilisateur précédent.
 export async function clearShoppingListOffline(): Promise<void> {
-  await Promise.all([removeByPrefix(SNAPSHOT_PREFIX), removeKey(QUEUE_KEY)]);
+  await Promise.all([removeByPrefix(SNAPSHOT_PREFIX), removeByPrefix(COLLECTION_CACHE_PREFIX), removeKey(QUEUE_KEY)]);
 }

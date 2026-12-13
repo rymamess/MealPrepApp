@@ -1,13 +1,15 @@
-import React, { useCallback, useMemo } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo } from 'react';
+import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { PeriodPicker } from '@/components/PeriodPicker';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { usePlanningPeriod } from '@/contexts/PlanningPeriodContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
+import { isNetworkError } from '@/services/apiClient';
 import { deleteMealPlanEntry, fetchMealPlan } from '@/services/mealPlanService';
 import { MealPlanEntry, MealType } from '@/types/MealPlan';
 import { formatDayLabel, parseISODate } from '@/utils/week';
@@ -27,13 +29,27 @@ export default function PlanningScreen() {
   const { periodStart, periodEnd, setPeriodStart, setPeriodEnd } = usePlanningPeriod();
 
   const fetcher = useCallback(() => fetchMealPlan(periodStart, periodEnd), [periodStart, periodEnd]);
-  const { data, loading, error, refresh, retry } = useMealCollection<MealPlanEntry>(fetcher);
+  const { data, loading, error, refresh, retry, offlineSavedAt } = useMealCollection<MealPlanEntry>(fetcher, {
+    cacheKey: `planning:${periodStart}|${periodEnd}`,
+  });
 
   useFocusEffect(
     useCallback(() => {
       refresh();
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') refresh();
+      });
+      return () => sub.remove();
     }, [refresh])
   );
+
+  // Hors-ligne : réessaie toute seule toutes les 20 s.
+  const isOffline = offlineSavedAt !== null;
+  useEffect(() => {
+    if (!isOffline) return;
+    const timer = setInterval(refresh, 20000);
+    return () => clearInterval(timer);
+  }, [isOffline, refresh]);
 
   const groupedByMealType = useMemo(() => {
     const groups = new Map<MealType, MealPlanEntry[]>();
@@ -62,7 +78,14 @@ export default function PlanningScreen() {
             await deleteMealPlanEntry(entry._id);
             refresh();
           } catch (err) {
-            Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de retirer cette recette');
+            Alert.alert(
+              'Erreur',
+              isNetworkError(err)
+                ? 'Pas de connexion : impossible de retirer cette recette pour le moment.'
+                : err instanceof Error
+                  ? err.message
+                  : 'Impossible de retirer cette recette'
+            );
           }
         },
       },
@@ -96,6 +119,8 @@ export default function PlanningScreen() {
         onChangeStart={setPeriodStart}
         onChangeEnd={setPeriodEnd}
       />
+
+      <OfflineBanner savedAt={offlineSavedAt} onRetry={refresh} />
 
       {loading ? (
         <ActivityIndicator size="large" color={theme.tint} style={styles.feedback} />

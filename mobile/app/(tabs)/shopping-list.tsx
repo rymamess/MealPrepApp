@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
 import { IngredientPickerModal } from '@/components/IngredientPickerModal';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { PeriodPicker } from '@/components/PeriodPicker';
 import { SelectField } from '@/components/SelectField';
 import { ThemedView } from '@/components/themed-view';
@@ -409,23 +410,7 @@ export default function ShoppingListScreen() {
         onChangeEnd={setPeriodEnd}
       />
 
-      {isOffline || pendingCount > 0 ? (
-        <Pressable
-          style={[styles.offlineBanner, { backgroundColor: `${theme.tint}22`, borderColor: theme.tint }]}
-          onPress={() => load(true)}
-          accessibilityLabel="Réessayer la synchronisation"
-        >
-          <MaterialCommunityIcons name="cloud-off-outline" size={18} color={theme.tint} />
-          <Text style={[styles.offlineText, { color: theme.text }]}>
-            {isOffline ? 'Hors-ligne' : 'Synchronisation en attente'}
-            {isOffline && offlineSavedAt
-              ? ` · liste du ${new Date(offlineSavedAt).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
-              : ''}
-            {pendingCount > 0 ? ` · ${pendingCount} modification${pendingCount > 1 ? 's' : ''} à envoyer` : ''}
-          </Text>
-          <Text style={{ color: theme.tint, fontWeight: '600' }}>Réessayer</Text>
-        </Pressable>
-      ) : null}
+      <OfflineBanner savedAt={offlineSavedAt} pendingCount={pendingCount} onRetry={() => load(true)} />
 
       {loading ? (
         <ActivityIndicator size="large" color={theme.tint} style={styles.feedback} />
@@ -715,18 +700,6 @@ export default function ShoppingListScreen() {
 }
 
 const styles = StyleSheet.create({
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  offlineText: { flex: 1, fontSize: 13 },
   container: {
     flex: 1,
   },
