@@ -226,17 +226,15 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
         {tiles.length > 0 ? (
           <View style={styles.tiles}>
             {tiles.map((tile) => (
-              <View key={tile.label} style={[styles.tile, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                <MaterialCommunityIcons name={tile.icon as any} size={20} color={theme.tint} />
-                <Text style={[styles.tileLabel, { color: `${theme.text}99` }]}>{tile.label}</Text>
+              <View
+                key={tile.label}
+                style={[styles.tile, { backgroundColor: theme.card, borderColor: theme.border }]}
+                accessibilityLabel={`${tile.label} : ${tile.value}`}
+              >
+                <MaterialCommunityIcons name={tile.icon as any} size={16} color={theme.tint} />
                 <Text style={[styles.tileValue, { color: theme.text }]} numberOfLines={1}>
                   {tile.value}
                 </Text>
-                {tile.detail ? (
-                  <Text style={[styles.tileDetail, { color: `${theme.text}88` }]} numberOfLines={1}>
-                    {tile.detail}
-                  </Text>
-                ) : null}
               </View>
             ))}
           </View>
@@ -420,29 +418,20 @@ const styles = StyleSheet.create({
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   tile: {
-    flexBasis: '47.5%',
-    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 16,
-    padding: 14,
-    gap: 2,
-  },
-  tileLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 4,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   tileValue: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  tileDetail: {
-    fontSize: 12,
+    fontSize: 14,
+    fontWeight: '600',
   },
   cookingModeRow: {
     flexDirection: 'row',
