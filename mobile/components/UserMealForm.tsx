@@ -32,6 +32,7 @@ type Props = {
   onChange: (key: keyof UserMeal, value: any) => void;
   onSubmit: () => void | Promise<void>;
   submitLabel?: string;
+  heading?: string;
 };
 
 const categories: SegmentOption<MealCategory>[] = [
@@ -79,7 +80,13 @@ const steps = [
 
 type StepKey = (typeof steps)[number]['key'];
 
-export const UserMealForm: React.FC<Props> = ({ meal, onChange, onSubmit, submitLabel = 'Enregistrer' }) => {
+export const UserMealForm: React.FC<Props> = ({
+  meal,
+  onChange,
+  onSubmit,
+  submitLabel = 'Enregistrer',
+  heading = 'Ta nouvelle recette',
+}) => {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
   const tintContrastColor = getRelativeLuminance(theme.tint) > 0.65 ? '#111' : '#fff';
@@ -305,9 +312,10 @@ export const UserMealForm: React.FC<Props> = ({ meal, onChange, onSubmit, submit
       style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      contentInsetAdjustmentBehavior="automatic"
     >
       <View style={styles.header}>
-        <Text style={[styles.heading, { color: theme.text }]}>Ta nouvelle recette</Text>
+        <Text style={[styles.heading, { color: theme.text }]}>{heading}</Text>
         <Text style={[styles.caption, { color: `${theme.text}99` }]}>{activeStep.caption}</Text>
         <View style={[styles.stepper, { backgroundColor: `${theme.border}55` }]}>
           {steps.map((step, index) => {
@@ -688,6 +696,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    paddingTop: 16,
     paddingHorizontal: 24,
     paddingBottom: 56,
     gap: 20,
