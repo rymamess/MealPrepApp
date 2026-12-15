@@ -46,10 +46,13 @@ const UNASSIGNED_STORE = 'Non classé';
 type PendingIngredient = { name: string; category: IngredientCategory };
 
 // Unités entre lesquelles on peut basculer en modifiant une quantité sans changer de nature
-// (g ↔ kg, ml ↔ l) ; toute autre unité reste fixe.
+// (g ↔ kg, ml ↔ l, mesures de cuisine) ; toute autre unité reste fixe.
 function unitChoicesFor(unit: string): Unit[] {
   if (unit === 'g' || unit === 'kg') return ['g', 'kg'];
   if (unit === 'ml' || unit === 'l') return ['ml', 'l'];
+  if (unit === 'pincée' || unit === 'c. à café' || unit === 'c. à soupe' || unit === 'tasse') {
+    return ['pincée', 'c. à café', 'c. à soupe', 'tasse'];
+  }
   return [unit as Unit];
 }
 

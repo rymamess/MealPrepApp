@@ -220,3 +220,44 @@ test('un article ajouté à la main reste affiché même si son ingrédient est 
   assert.equal(result.length, 2);
   assert.ok(result.every((i) => i.pantry === false));
 });
+
+function spoonEntry(ings) {
+  return entry({ ingredients: ings.map(([quantity, unit]) => ({ name: 'Paprika', quantity, unit, category: 'Spices' })) });
+}
+
+test('additionne les cuillères de même unité sans changer d\'unité', () => {
+  const result = computeShoppingList([spoonEntry([[3, 'c. à soupe']]), spoonEntry([[2, 'c. à soupe']])]);
+  assert.equal(result.length, 1);
+  assert.deepEqual([result[0].quantity, result[0].unit], [5, 'c. à soupe']);
+});
+
+test('convertit c. à soupe + c. à café en une seule ligne', () => {
+  const result = computeShoppingList([spoonEntry([[4, 'c. à soupe']]), spoonEntry([[2, 'c. à café']])]);
+  assert.equal(result.length, 1);
+  assert.deepEqual([result[0].quantity, result[0].unit], [14, 'c. à café']);
+});
+
+test('remonte en c. à soupe quand le total tombe juste', () => {
+  const result = computeShoppingList([spoonEntry([[1, 'c. à soupe']]), spoonEntry([[3, 'c. à café']])]);
+  assert.deepEqual([result[0].quantity, result[0].unit], [2, 'c. à soupe']);
+});
+
+test('pincées mélangées à des c. à café', () => {
+  const result = computeShoppingList([spoonEntry([[4, 'pincée']]), spoonEntry([[1, 'c. à café']])]);
+  assert.deepEqual([result[0].quantity, result[0].unit], [1.5, 'c. à café']);
+});
+
+test('les mesures culinaires ne se mélangent pas aux unités ni aux ml', () => {
+  const result = computeShoppingList([
+    spoonEntry([[4, 'c. à soupe'], [1, 'unité'], [100, 'ml']]),
+  ]);
+  assert.equal(result.length, 3);
+});
+
+test('une quantité saisie à la main en c. à soupe est comparée à la valeur auto en c. à café', () => {
+  const [auto] = computeShoppingList([spoonEntry([[6, 'c. à café']])]);
+  const same = applyUserPreferences([auto], ctx([], [{ name: 'paprika', quantity: 2, unit: 'c. à soupe' }]));
+  assert.equal(same[0].quantityEdited, false);
+  const edited = applyUserPreferences([auto], ctx([], [{ name: 'paprika', quantity: 3, unit: 'c. à soupe' }]));
+  assert.equal(edited[0].quantityEdited, true);
+});

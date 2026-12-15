@@ -1,5 +1,9 @@
 const MASS_UNITS = ['g', 'kg'];
 const VOLUME_UNITS = ['ml', 'l'];
+// Mesures « culinaires » additionnables entre elles, exprimées en cuillères à café :
+// 1 c. à soupe = 3 c. à café, 1 tasse = 48 c. à café, 1 pincée ≈ 1/8 c. à café.
+const SPOON_TSP = { 'pincée': 0.125, 'c. à café': 1, 'c. à soupe': 3, 'tasse': 48 };
+const SPOON_UNITS = Object.keys(SPOON_TSP);
 const DEFAULT_CATEGORY = 'Other';
 
 function scaleFactor(entry, recipe) {
@@ -47,6 +51,10 @@ function aggregate(items) {
     } else if (VOLUME_UNITS.includes(unit)) {
       group = getOrCreateGroup(groups, `${key}|volume`, { name: key, family: 'volume', ml: 0, category: itemCategory });
       group.ml += toMl(quantity, unit);
+    } else if (SPOON_UNITS.includes(unit)) {
+      group = getOrCreateGroup(groups, `${key}|spoon`, { name: key, family: 'spoon', tsp: 0, units: new Set(), category: itemCategory });
+      group.tsp += quantity * SPOON_TSP[unit];
+      group.units.add(unit);
     } else {
       group = getOrCreateGroup(groups, `${key}|${unit}`, { name: key, quantity: 0, unit, category: itemCategory });
       group.quantity += quantity;
@@ -80,8 +88,28 @@ function aggregate(items) {
         id,
       };
     }
+    if (g.family === 'spoon') {
+      const { quantity, unit } = summarizeSpoons(g.tsp, g.units);
+      return { name: g.name, quantity, unit, category: g.category, source, id };
+    }
     return { name: g.name, quantity: g.quantity, unit: g.unit, category: g.category, source, id };
   });
+}
+
+// Présentation d'un total de mesures culinaires. Une seule unité d'origine : on la garde
+// (3 c. à soupe + 2 c. à soupe = 5 c. à soupe). Plusieurs unités mélangées : on choisit la plus
+// grosse qui tombe juste (tasse, puis c. à soupe), sinon des c. à café (4 c. à soupe + 2 c. à
+// café = 14 c. à café), ou des pincées si le total est inférieur à une c. à café.
+function summarizeSpoons(totalTsp, units) {
+  const eq = (a, b) => Math.abs(a - b) < 1e-6;
+  if (units.size === 1) {
+    const [unit] = units;
+    return { quantity: +(totalTsp / SPOON_TSP[unit]).toFixed(2), unit };
+  }
+  if (totalTsp >= 48 && eq(totalTsp % 48, 0)) return { quantity: +(totalTsp / 48).toFixed(2), unit: 'tasse' };
+  if (totalTsp >= 3 && eq(totalTsp % 3, 0)) return { quantity: +(totalTsp / 3).toFixed(2), unit: 'c. à soupe' };
+  if (totalTsp < 1 && eq((totalTsp / 0.125) % 1, 0)) return { quantity: +(totalTsp / 0.125).toFixed(2), unit: 'pincée' };
+  return { quantity: +totalTsp.toFixed(2), unit: 'c. à café' };
 }
 
 // Résout la catégorie, le magasin et l'état coché effectifs de chaque item selon les
@@ -132,6 +160,7 @@ export function applyUserPreferences(items, { ingredientPrefs, categoryStores, i
 function unitFamily(unit) {
   if (MASS_UNITS.includes(unit)) return 'mass';
   if (VOLUME_UNITS.includes(unit)) return 'volume';
+  if (SPOON_UNITS.includes(unit)) return 'spoon';
   return `unit:${unit}`;
 }
 
@@ -139,6 +168,7 @@ function unitFamily(unit) {
 function toBase(quantity, unit) {
   if (unit === 'kg') return quantity * 1000;
   if (unit === 'l') return quantity * 1000;
+  if (SPOON_TSP[unit]) return quantity * SPOON_TSP[unit];
   return quantity;
 }
 
