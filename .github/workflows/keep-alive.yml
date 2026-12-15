@@ -1,0 +1,21 @@
+name: Keep Render awake
+
+# Le plan gratuit de Render endort le serveur après ~15 min sans requête (démarrage à
+# froid ≈ 30 s). Ce ping toutes les 10 min le garde éveillé, et /health touche aussi
+# Mongo pour éviter la mise en pause du cluster Atlas.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /health
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors \
+            --max-time 60 https://mealprepapp-hbww.onrender.com/health
