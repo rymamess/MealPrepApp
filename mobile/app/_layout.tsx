@@ -27,8 +27,8 @@ function RootNavigator() {
 
       <Stack.Protected guard={!!token}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Recettes' }} />
-        <Stack.Screen name="meals/[id]" options={{ title: 'Détails de la recette' }} />
-        <Stack.Screen name="userMeals/[id]" options={{ title: 'Détails de ma recette' }} />
+        <Stack.Screen name="meals/[id]" options={{ title: 'Détails de la recette', headerBackTitle: 'Retour' }} />
+        <Stack.Screen name="userMeals/[id]" options={{ title: 'Détails de ma recette', headerBackTitle: 'Retour' }} />
         <Stack.Screen name="userMeals/new" options={{ title: 'Nouvelle recette' }} />
         <Stack.Screen name="userMeals/edit/[id]" options={{ title: 'Modifier la recette' }} />
         <Stack.Screen name="change-password" options={{ title: 'Changer le mot de passe', headerBackTitle: 'Profil' }} />

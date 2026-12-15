@@ -105,7 +105,7 @@ export const MealCard: React.FC<Props> = ({
           {heart}
         </View>
         <View style={styles.gridInfo}>
-          <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
+          <Text style={[styles.name, styles.gridName, { color: theme.text }]} numberOfLines={2}>
             {meal.name}
           </Text>
           {summary ? (
@@ -201,6 +201,11 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 16,
     fontWeight: '700',
+  },
+  // Réserve toujours 2 lignes pour que toutes les cartes de la grille aient la même hauteur.
+  gridName: {
+    lineHeight: 21,
+    minHeight: 42,
   },
   meta: {
     fontSize: 12,
