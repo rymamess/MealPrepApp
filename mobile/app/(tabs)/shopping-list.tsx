@@ -546,7 +546,7 @@ export default function ShoppingListScreen() {
                           {item.name}
                         </Text>
                         {item.needed ? (
-                          <Text style={[styles.itemEditedNote, { color: theme.tint }]}>Il m'en manque</Text>
+                          <Text style={[styles.itemEditedNote, { color: theme.tint }]}>Il m&apos;en manque</Text>
                         ) : null}
                         {item.quantityEdited && item.autoQuantity != null && item.autoUnit ? (
                           <Text style={[styles.itemEditedNote, { color: theme.tint }]}>
@@ -637,7 +637,7 @@ export default function ShoppingListScreen() {
                         {formatQuantityText(item.quantity, item.unit)}
                       </Text>
                       <Pressable onPress={() => setItemNeeded(item, true)} hitSlop={8}>
-                        <Text style={[styles.removeLabel, { color: theme.tint }]}>Il m'en manque</Text>
+                        <Text style={[styles.removeLabel, { color: theme.tint }]}>Il m&apos;en manque</Text>
                       </Pressable>
                     </Pressable>
                   ))

@@ -45,10 +45,13 @@ export default function DuplicatePeriodScreen() {
   // Prévient si la période visée contient déjà des repas (la copie s'y ajoute).
   useEffect(() => {
     let cancelled = false;
-    setExistingCount(null);
     fetchMealPlan(targetStart, targetEnd)
-      .then((entries) => !cancelled && setExistingCount(entries.length))
-      .catch(() => !cancelled && setExistingCount(null));
+      .then((entries) => {
+        if (!cancelled) setExistingCount(entries.length);
+      })
+      .catch(() => {
+        if (!cancelled) setExistingCount(null);
+      });
     return () => {
       cancelled = true;
     };
@@ -98,11 +101,11 @@ export default function DuplicatePeriodScreen() {
           </Text>
           {existingCount ? (
             <Text style={{ color: '#d64545', marginTop: 4 }}>
-              Cette période contient déjà {existingCount} repas : la copie s'ajoutera à eux.
+              Cette période contient déjà {existingCount} repas : la copie s&apos;ajoutera à eux.
             </Text>
           ) : null}
           {sameAsSource ? (
-            <Text style={{ color: '#d64545', marginTop: 4 }}>Choisis une période différente de celle d'origine.</Text>
+            <Text style={{ color: '#d64545', marginTop: 4 }}>Choisis une période différente de celle d&apos;origine.</Text>
           ) : null}
         </View>
 
