@@ -48,7 +48,13 @@ fais valider, puis tu l'enregistres via l'API du backend.
 ```
 
 Temps en minutes, `cookTemp` en °C. Omets les champs que le texte ne permet pas de déterminer
-(ne les invente pas), sauf `category` et `ingredients`, obligatoires. `quantity` est un nombre
+(ne les invente pas), sauf `category` et `ingredients`, obligatoires, et sauf la cuisson (ci-dessous).
+
+**Cuisson : toujours renseignée.** Si le texte ne précise pas `cookTime`, `cookMode` ou `cookTemp`,
+déduis-les de façon logique d'après la recette (type de plat, ingrédients, étapes) : par exemple
+banana bread → `Four`, 180 °C, ~55 min ; pâtes → `Plaque`, ~10 min. Une recette sans cuisson
+(tiramisu, salade) → `cookMode: "Aucune"`, `cookTime: 0`, sans `cookTemp`. Ne remplace jamais une valeur
+donnée par l'utilisateur. Signale chaque valeur déduite à la validation (« cuisson déduite »). `quantity` est un nombre
 (`0` pour « au goût »). Les épices et aromates secs vont dans `spices` (unité `pincée` par défaut).
 `photo` est facultatif (voir « Photo »). Ne mets jamais `userId` dans le corps.
 
