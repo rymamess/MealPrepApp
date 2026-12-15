@@ -38,6 +38,7 @@ import { ShoppingListItem } from '@/types/MealPlan';
 import { Unit, UNITS } from '@/types/Meal';
 import { IngredientMode, Store, UserCategory } from '@/types/Preferences';
 import { getContrastTextColor } from '@/utils/color';
+import { groupLinesByName } from '@/utils/shoppingListMerge';
 import { buildShoppingListMessage } from '@/utils/shoppingListShare';
 
 const UNIT_OPTIONS = UNITS.map((unit) => ({ label: unit, value: unit }));
@@ -219,9 +220,9 @@ export default function ShoppingListScreen() {
     item.id ? `item-${item.id}` : `recipe-${item.category}-${item.name}-${item.unit}`;
 
   const toggleChecked = async (item: ShoppingListItem) => {
-    const key = rowKey(item);
+    const lower = item.name.trim().toLowerCase();
     const nextChecked = !item.checked;
-    setItems((prev) => prev.map((it) => (rowKey(it) === key ? { ...it, checked: nextChecked } : it)));
+    setItems((prev) => prev.map((it) => (it.name.trim().toLowerCase() === lower ? { ...it, checked: nextChecked } : it)));
     const check = { name: item.name, periodStart, periodEnd, checked: nextChecked };
     try {
       await setShoppingListItemChecked(item.name, periodStart, periodEnd, nextChecked);
@@ -236,7 +237,7 @@ export default function ShoppingListScreen() {
         setOfflineSavedAt((prev) => prev ?? new Date().toISOString());
         return;
       }
-      setItems((prev) => prev.map((it) => (rowKey(it) === key ? { ...it, checked: !nextChecked } : it)));
+      setItems((prev) => prev.map((it) => (it.name.trim().toLowerCase() === lower ? { ...it, checked: !nextChecked } : it)));
       Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de mettre à jour cet item');
     }
   };
@@ -523,7 +524,9 @@ export default function ShoppingListScreen() {
                   <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
                 </View>
 
-                {sectionItems.map((item) => {
+                {groupLinesByName(sectionItems).map((group) => {
+                  // Lignes du même article en unités incompatibles : une seule ligne, plusieurs quantités.
+                  const item = group[0];
                   const key = rowKey(item);
                   const isChecked = item.checked;
                   return (
@@ -551,39 +554,46 @@ export default function ShoppingListScreen() {
                         {item.needed ? (
                           <Text style={[styles.itemEditedNote, { color: theme.tint }]}>Il m&apos;en manque</Text>
                         ) : null}
-                        {item.quantityEdited && item.autoQuantity != null && item.autoUnit ? (
-                          <Text style={[styles.itemEditedNote, { color: theme.tint }]}>
-                            Modifié à la main · auto : {formatQuantityText(item.autoQuantity, item.autoUnit)}
-                          </Text>
-                        ) : null}
+                        {group.map((line) =>
+                          line.quantityEdited && line.autoQuantity != null && line.autoUnit ? (
+                            <Text key={rowKey(line)} style={[styles.itemEditedNote, { color: theme.tint }]}>
+                              Modifié à la main · auto : {formatQuantityText(line.autoQuantity, line.autoUnit)}
+                            </Text>
+                          ) : null
+                        )}
                       </View>
-                      {item.unit === 'au goût' ? (
-                        <Text style={[styles.quantityChipLabel, { color: `${theme.text}99` }]}>au goût</Text>
+                      <View style={styles.quantityGroup}>
+                      {group.map((line) =>
+                      line.unit === 'au goût' ? (
+                        <Text key={rowKey(line)} style={[styles.quantityChipLabel, { color: `${theme.text}99` }]}>au goût</Text>
                       ) : (
                         <Pressable
+                          key={rowKey(line)}
                           style={[
                             styles.quantityChip,
-                            { borderColor: item.quantityEdited ? theme.tint : theme.border },
-                            item.quantityEdited && { backgroundColor: `${theme.tint}22` },
+                            { borderColor: line.quantityEdited ? theme.tint : theme.border },
+                            line.quantityEdited && { backgroundColor: `${theme.tint}22` },
                           ]}
-                          onPress={() => openQuantityEditor(item)}
+                          onPress={() => openQuantityEditor(line)}
                           hitSlop={6}
-                          accessibilityLabel={`Modifier la quantité de ${item.name}`}
+                          accessibilityLabel={`Modifier la quantité de ${line.name}`}
                         >
-                          {item.quantityEdited ? (
+                          {line.quantityEdited ? (
                             <MaterialCommunityIcons name="pencil" size={12} color={theme.tint} />
                           ) : null}
                           <Text
                             style={[
                               styles.quantityChipLabel,
-                              { color: item.quantityEdited ? theme.tint : theme.text },
+                              { color: line.quantityEdited ? theme.tint : theme.text },
                               isChecked && styles.itemLabelChecked,
                             ]}
                           >
-                            {formatQuantityText(item.quantity, item.unit)}
+                            {formatQuantityText(line.quantity, line.unit)}
                           </Text>
                         </Pressable>
+                      )
                       )}
+                      </View>
                       {item.id ? (
                         <Pressable onPress={() => handleRemoveManual(item)} hitSlop={8}>
                           <Text style={[styles.removeLabel, { color: '#d64545' }]}>Retirer</Text>
@@ -627,9 +637,11 @@ export default function ShoppingListScreen() {
                 />
               </Pressable>
               {pantryExpanded
-                ? pantryItems.map((item) => (
+                ? groupLinesByName(pantryItems).map((group) => {
+                    const item = group[0];
+                    return (
                     <Pressable
-                      key={`pantry-${item.name}-${item.unit}`}
+                      key={`pantry-${item.name}`}
                       style={[styles.itemRow, { borderColor: theme.border }]}
                       onLongPress={() => openItemMenu(item)}
                     >
@@ -637,13 +649,14 @@ export default function ShoppingListScreen() {
                         <Text style={[styles.itemLabel, { color: `${theme.text}99` }]}>{item.name}</Text>
                       </View>
                       <Text style={[styles.quantityChipLabel, { color: `${theme.text}77` }]}>
-                        {formatQuantityText(item.quantity, item.unit)}
+                        {group.map((line) => formatQuantityText(line.quantity, line.unit)).join(' + ')}
                       </Text>
                       <Pressable onPress={() => setItemNeeded(item, true)} hitSlop={8}>
                         <Text style={[styles.removeLabel, { color: theme.tint }]}>Il m&apos;en manque</Text>
                       </Pressable>
                     </Pressable>
-                  ))
+                    );
+                  })
                 : null}
             </View>
           ) : null}
@@ -905,6 +918,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
+  quantityGroup: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6, maxWidth: '55%' },
   quantityChipLabel: {
     fontSize: 14,
     fontWeight: '600',

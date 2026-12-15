@@ -1,3 +1,4 @@
+import { groupLinesByName } from './shoppingListMerge';
 import { parseISODate } from './week';
 
 export type ShareItem = { name: string; quantity: number; unit: string; checked: boolean };
@@ -43,6 +44,14 @@ export function formatItemLine({ name, quantity, unit }: Pick<ShareItem, 'name' 
   return `• ${label} — ${formatNumber(quantity)} ${unit}`;
 }
 
+// Plusieurs lignes du même article (unités incompatibles) tiennent sur une seule ligne :
+// « • Coriandre fraîche — 1 unité + 4 c. à soupe ».
+export function formatMergedLine(items: ShareItem[]): string {
+  if (items.length === 1) return formatItemLine(items[0]);
+  const parts = items.map((i) => (i.unit === 'au goût' ? 'au goût' : `${formatNumber(i.quantity)} ${i.unit}`));
+  return `• ${capitalize(items[0].name)} — ${parts.join(' + ')}`;
+}
+
 // Construit le texte partagé : texte brut, sans Markdown (que Messenger n'affiche pas) ni emoji,
 // sections dans l'ordre de la vue active, articles cochés exclus. Retourne null s'il ne
 // reste rien à acheter.
@@ -56,7 +65,7 @@ export function buildShoppingListMessage(
   for (const section of sections) {
     const remaining = section.items.filter((item) => !item.checked);
     if (remaining.length === 0) continue;
-    blocks.push([section.title.toUpperCase(), ...remaining.map(formatItemLine)].join('\n'));
+    blocks.push([section.title.toUpperCase(), ...groupLinesByName(remaining).map(formatMergedLine)].join('\n'));
   }
 
   if (blocks.length === 0) return null;
