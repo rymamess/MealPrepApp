@@ -102,14 +102,30 @@ function aggregate(items) {
 //    la valeur calculée ; la valeur automatique reste exposée (`autoQuantity`/`autoUnit`) et la
 //    ligne est marquée `quantityEdited`. Une saisie égale à la valeur automatique n'est pas
 //    considérée comme une modification.
+// Ingrédients exclus par défaut de la liste, tant que l'utilisateur n'a pas réglé autrement.
+export const DEFAULT_NEVER_NAMES = ['eau'];
+
+export function effectiveMode(name, pref) {
+  return pref?.mode ?? (DEFAULT_NEVER_NAMES.includes(name) ? 'never' : 'normal');
+}
+
+// 5. Réserve : un ingrédient 'never' est retiré de la liste ; un ingrédient 'pantry' reste dans
+//    la réponse avec `pantry: true` (le client le range dans une section repliée « En réserve »),
+//    sauf si l'utilisateur a marqué « il m'en manque » pour cette liste (`needed`). Ces deux
+//    réglages ne s'appliquent qu'aux lignes issues uniquement des recettes : un article ajouté
+//    à la main (source 'manual' ou 'mixed') reste toujours affiché normalement.
 export function applyUserPreferences(items, { ingredientPrefs, categoryStores, itemOverrides }) {
-  return items.map((item) => {
+  return items.flatMap((item) => {
     const pref = ingredientPrefs.get(item.name);
+    const mode = item.source === 'recipe' ? effectiveMode(item.name, pref) : 'normal';
+    if (mode === 'never') return [];
     const category = pref?.category || item.category;
     const override = itemOverrides?.get(item.name);
     const store = override?.store || pref?.store || categoryStores.get(category) || null;
     const checked = Boolean(override?.checked);
-    return { ...item, ...applyQuantityOverride(item, override), category, store, checked };
+    const needed = Boolean(override?.needed);
+    const pantry = mode === 'pantry' && !needed;
+    return [{ ...item, ...applyQuantityOverride(item, override), category, store, checked, mode, needed, pantry }];
   });
 }
 

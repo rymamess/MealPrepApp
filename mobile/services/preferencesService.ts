@@ -1,6 +1,6 @@
 import { API_BASE_URL } from "@/constants/config";
 import { authHeaders, fetchWithTimeout } from "@/services/apiClient";
-import { CategoryStoreDefault, IngredientPreference, Store, UserCategory } from "@/types/Preferences";
+import { CategoryStoreDefault, IngredientMode, IngredientPreference, Store, UserCategory } from "@/types/Preferences";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetchWithTimeout(`${API_BASE_URL}/preferences${path}`, {
@@ -53,7 +53,7 @@ export const fetchIngredientPreferences = (): Promise<IngredientPreference[]> =>
 
 export const setIngredientPreference = (
   ingredientName: string,
-  patch: { store?: string | null; category?: string | null }
+  patch: { store?: string | null; category?: string | null; mode?: IngredientMode | null }
 ): Promise<IngredientPreference | { deleted: true }> =>
   request(`/ingredients/${encodeURIComponent(ingredientName)}`, {
     method: "PUT",

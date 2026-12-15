@@ -174,3 +174,49 @@ test('« au goût » n\'est jamais modifiée par un override', () => {
   );
   assert.equal(item.quantityEdited, false);
 });
+
+function line(name, source = 'recipe') {
+  return { name, quantity: 1, unit: 'unité', category: 'Other', source };
+}
+const ctx = (prefs = [], overrides = []) => ({
+  ingredientPrefs: new Map(prefs.map((p) => [p.name, p])),
+  categoryStores: new Map(),
+  itemOverrides: new Map(overrides.map((o) => [o.name, o])),
+});
+
+test("l'eau est exclue par défaut de la liste", () => {
+  const result = applyUserPreferences([line('eau'), line('poulet')], ctx());
+  assert.deepEqual(result.map((i) => i.name), ['poulet']);
+});
+
+test("l'eau revient si l'utilisateur la remet en « normal »", () => {
+  const result = applyUserPreferences([line('eau')], ctx([{ name: 'eau', mode: 'normal' }]));
+  assert.equal(result.length, 1);
+  assert.equal(result[0].pantry, false);
+});
+
+test('un ingrédient « never » est retiré, un « pantry » est marqué pantry', () => {
+  const result = applyUserPreferences(
+    [line('sel'), line('huile'), line('riz')],
+    ctx([{ name: 'sel', mode: 'never' }, { name: 'huile', mode: 'pantry' }])
+  );
+  assert.deepEqual(result.map((i) => [i.name, i.pantry]), [['huile', true], ['riz', false]]);
+});
+
+test("« il m'en manque » sort un ingrédient de la réserve pour la période", () => {
+  const result = applyUserPreferences(
+    [line('huile')],
+    ctx([{ name: 'huile', mode: 'pantry' }], [{ name: 'huile', needed: true }])
+  );
+  assert.equal(result[0].pantry, false);
+  assert.equal(result[0].needed, true);
+});
+
+test('un article ajouté à la main reste affiché même si son ingrédient est en réserve ou exclu', () => {
+  const result = applyUserPreferences(
+    [line('huile', 'manual'), line('eau', 'mixed')],
+    ctx([{ name: 'huile', mode: 'pantry' }])
+  );
+  assert.equal(result.length, 2);
+  assert.ok(result.every((i) => i.pantry === false));
+});

@@ -102,7 +102,7 @@ router.put("/store-override", async (req, res) => {
     if (!store || !store.trim()) {
       // Ne supprime le document que s'il ne porte pas non plus un état coché ou une quantité modifiée à conserver.
       const existing = await ShoppingListItemOverride.findOne(filter);
-      if (existing?.checked || existing?.quantity != null) {
+      if (existing?.checked || existing?.needed || existing?.quantity != null) {
         existing.store = undefined;
         await existing.save();
       } else {
@@ -150,11 +150,46 @@ router.put("/checked", async (req, res) => {
     );
 
     // Pas de magasin ponctuel, plus coché, pas de quantité modifiée : plus rien à retenir, on nettoie.
-    if (!isChecked && !updated.store && updated.quantity == null) {
+    if (!isChecked && !updated.needed && !updated.store && updated.quantity == null) {
       await ShoppingListItemOverride.deleteOne(filter);
     }
 
     res.json({ checked: isChecked });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 🔹 PUT « il m'en manque » : sort un ingrédient « en réserve » de la section repliée, pour la
+// période donnée uniquement (le réglage « en réserve » de l'ingrédient n'est pas modifié).
+router.put("/needed", async (req, res) => {
+  try {
+    const { name, periodStart, periodEnd, needed } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).json({ error: "Name is required" });
+    }
+
+    const startDate = parseISODateUTC(periodStart, "start");
+    const endDate = parseISODateUTC(periodEnd, "end");
+    if (!startDate || !endDate) {
+      return res.status(400).json({ error: "Invalid periodStart or periodEnd" });
+    }
+
+    const itemKey = name.trim().toLowerCase();
+    const filter = { userId: req.userId, periodStart: startDate, periodEnd: endDate, itemKey };
+    const isNeeded = Boolean(needed);
+
+    const updated = await ShoppingListItemOverride.findOneAndUpdate(
+      filter,
+      { $set: { needed: isNeeded } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    if (!isNeeded && !updated.checked && !updated.store && updated.quantity == null) {
+      await ShoppingListItemOverride.deleteOne(filter);
+    }
+
+    res.json({ needed: isNeeded });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -186,7 +221,7 @@ router.put("/quantity", async (req, res) => {
       if (existing) {
         existing.quantity = undefined;
         existing.unit = undefined;
-        if (!existing.store && !existing.checked) {
+        if (!existing.store && !existing.checked && !existing.needed) {
           await ShoppingListItemOverride.deleteOne(filter);
         } else {
           await existing.save();

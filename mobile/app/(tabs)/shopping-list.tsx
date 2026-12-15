@@ -14,11 +14,12 @@ import { usePlanningPeriod } from '@/contexts/PlanningPeriodContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { isNetworkError } from '@/services/apiClient';
 import { fetchShoppingList } from '@/services/mealPlanService';
-import { fetchStores, fetchUserCategories } from '@/services/preferencesService';
+import { fetchStores, fetchUserCategories, setIngredientPreference } from '@/services/preferencesService';
 import {
   createManualShoppingItem,
   deleteManualShoppingItem,
   setShoppingListItemChecked,
+  setShoppingListItemNeeded,
   setShoppingListItemQuantity,
   setShoppingListItemStoreOverride,
   updateManualShoppingItemQuantity,
@@ -35,7 +36,7 @@ import {
 } from '@/services/shoppingListOffline';
 import { ShoppingListItem } from '@/types/MealPlan';
 import { Unit, UNITS } from '@/types/Meal';
-import { Store, UserCategory } from '@/types/Preferences';
+import { IngredientMode, Store, UserCategory } from '@/types/Preferences';
 import { getContrastTextColor } from '@/utils/color';
 import { buildShoppingListMessage } from '@/utils/shoppingListShare';
 
@@ -76,6 +77,7 @@ export default function ShoppingListScreen() {
   const [pendingQuantity, setPendingQuantity] = useState('1');
   const [pendingUnit, setPendingUnit] = useState<Unit>('unité');
   const [submittingManual, setSubmittingManual] = useState(false);
+  const [pantryExpanded, setPantryExpanded] = useState(false);
   const [storeMenuItem, setStoreMenuItem] = useState<ShoppingListItem | null>(null);
   const [movingItem, setMovingItem] = useState(false);
   // Modification manuelle de la quantité d'une ligne.
@@ -168,13 +170,21 @@ export default function ShoppingListScreen() {
 
   type Section = { key: string; title: string; color: string; icon: string; items: ShoppingListItem[] };
 
+  // Les articles « en réserve » (huile, épices…) sortent des sections, dans les deux vues, et
+  // vont dans une section repliée à part.
+  const pantryItems = useMemo(
+    () => items.filter((item) => item.pantry).sort((a, b) => a.name.localeCompare(b.name)),
+    [items]
+  );
+  const mainItems = useMemo(() => items.filter((item) => !item.pantry), [items]);
+
   const sections = useMemo<Section[]>(() => {
     if (viewMode === 'store') {
       const groups = new Map<string, ShoppingListItem[]>();
-      const storeNames = [...new Set(items.map((item) => item.store).filter((s): s is string => !!s))].sort();
+      const storeNames = [...new Set(mainItems.map((item) => item.store).filter((s): s is string => !!s))].sort();
       for (const store of storeNames) groups.set(store, []);
       groups.set(UNASSIGNED_STORE, []);
-      for (const item of items) groups.get(item.store ?? UNASSIGNED_STORE)?.push(item);
+      for (const item of mainItems) groups.get(item.store ?? UNASSIGNED_STORE)?.push(item);
 
       return [...groups.entries()]
         .filter(([, storeItems]) => storeItems.length > 0)
@@ -189,7 +199,7 @@ export default function ShoppingListScreen() {
 
     const groups = new Map<string, ShoppingListItem[]>();
     for (const category of allCategories) groups.set(category, []);
-    for (const item of items) {
+    for (const item of mainItems) {
       if (!groups.has(item.category)) groups.set(item.category, []);
       groups.get(item.category)?.push(item);
     }
@@ -200,7 +210,7 @@ export default function ShoppingListScreen() {
         const meta = resolveCategoryMeta(category, userCategories);
         return { key: category, title: meta.label, color: meta.color, icon: meta.icon, items: categoryItems };
       });
-  }, [items, viewMode, allCategories, userCategories, theme.text, theme.tint]);
+  }, [mainItems, viewMode, allCategories, userCategories, theme.text, theme.tint]);
 
   const rowKey = (item: ShoppingListItem) =>
     item.id ? `item-${item.id}` : `recipe-${item.category}-${item.name}-${item.unit}`;
@@ -366,6 +376,52 @@ export default function ShoppingListScreen() {
     }
   };
 
+  const showActionError = (err: unknown, fallback: string) =>
+    Alert.alert(
+      'Erreur',
+      isNetworkError(err) ? 'Pas de connexion : réessaie une fois en ligne.' : err instanceof Error ? err.message : fallback
+    );
+
+  // Change le réglage de l'ingrédient (partout, pas seulement pour cette liste).
+  const setItemMode = async (name: string, mode: IngredientMode) => {
+    try {
+      await setIngredientPreference(name, { mode });
+      await load(true);
+    } catch (err) {
+      showActionError(err, 'Impossible de modifier cet ingrédient');
+    }
+  };
+
+  const setItemNeeded = async (item: ShoppingListItem, needed: boolean) => {
+    try {
+      await setShoppingListItemNeeded(item.name, periodStart, periodEnd, needed);
+      await load(true);
+    } catch (err) {
+      showActionError(err, 'Impossible de mettre à jour cet item');
+    }
+  };
+
+  // Appui long sur un article : changer de magasin (vue Magasin), mettre en réserve ou exclure.
+  const openItemMenu = (item: ShoppingListItem) => {
+    const isPantry = item.mode === 'pantry';
+    Alert.alert(item.name, undefined, [
+      ...(viewMode === 'store' && !item.pantry
+        ? [{ text: 'Changer de magasin', onPress: () => setStoreMenuItem(item) }]
+        : []),
+      ...(item.pantry
+        ? [{ text: 'Ne plus mettre en réserve', onPress: () => setItemMode(item.name, 'normal') }]
+        : isPantry
+          ? [{ text: 'Remettre en réserve', onPress: () => setItemNeeded(item, false) }]
+          : [{ text: 'Toujours en réserve', onPress: () => setItemMode(item.name, 'pantry') }]),
+      {
+        text: 'Ne plus jamais afficher',
+        style: 'destructive' as const,
+        onPress: () => setItemMode(item.name, 'never'),
+      },
+      { text: 'Annuler', style: 'cancel' as const },
+    ]);
+  };
+
   const handleRemoveManual = (item: ShoppingListItem) => {
     if (!item.id) return;
     Alert.alert('Retirer de la liste', `Retirer "${item.name}" de la liste de courses ?`, [
@@ -472,7 +528,7 @@ export default function ShoppingListScreen() {
                       key={key}
                       style={[styles.itemRow, { borderColor: theme.border }]}
                       onPress={() => toggleChecked(item)}
-                      onLongPress={viewMode === 'store' ? () => setStoreMenuItem(item) : undefined}
+                      onLongPress={() => openItemMenu(item)}
                     >
                       <View
                         style={[
@@ -489,6 +545,9 @@ export default function ShoppingListScreen() {
                         >
                           {item.name}
                         </Text>
+                        {item.needed ? (
+                          <Text style={[styles.itemEditedNote, { color: theme.tint }]}>Il m'en manque</Text>
+                        ) : null}
                         {item.quantityEdited && item.autoQuantity != null && item.autoUnit ? (
                           <Text style={[styles.itemEditedNote, { color: theme.tint }]}>
                             Modifié à la main · auto : {formatQuantityText(item.autoQuantity, item.autoUnit)}
@@ -550,6 +609,41 @@ export default function ShoppingListScreen() {
               </View>
             );
           })}
+
+          {pantryItems.length > 0 ? (
+            <View style={styles.section}>
+              <Pressable style={styles.sectionHeader} onPress={() => setPantryExpanded((prev) => !prev)}>
+                <View style={[styles.iconBadge, { backgroundColor: `${theme.text}33` }]}>
+                  <MaterialCommunityIcons name="home-outline" size={16} color={theme.text} />
+                </View>
+                <Text style={[styles.sectionTitle, { color: theme.text, flex: 1 }]}>En réserve ({pantryItems.length})</Text>
+                <MaterialCommunityIcons
+                  name={pantryExpanded ? 'chevron-up' : 'chevron-down'}
+                  size={20}
+                  color={`${theme.text}99`}
+                />
+              </Pressable>
+              {pantryExpanded
+                ? pantryItems.map((item) => (
+                    <Pressable
+                      key={`pantry-${item.name}-${item.unit}`}
+                      style={[styles.itemRow, { borderColor: theme.border }]}
+                      onLongPress={() => openItemMenu(item)}
+                    >
+                      <View style={styles.itemTextBlock}>
+                        <Text style={[styles.itemLabel, { color: `${theme.text}99` }]}>{item.name}</Text>
+                      </View>
+                      <Text style={[styles.quantityChipLabel, { color: `${theme.text}77` }]}>
+                        {formatQuantityText(item.quantity, item.unit)}
+                      </Text>
+                      <Pressable onPress={() => setItemNeeded(item, true)} hitSlop={8}>
+                        <Text style={[styles.removeLabel, { color: theme.tint }]}>Il m'en manque</Text>
+                      </Pressable>
+                    </Pressable>
+                  ))
+                : null}
+            </View>
+          ) : null}
 
           {items.length === 0 ? (
             <Text style={[styles.emptyText, { color: `${theme.text}88` }]}>Rien pour cette période.</Text>

@@ -10,6 +10,12 @@ const UserIngredientPreferenceSchema = new mongoose.Schema({
   ingredientNameLower: { type: String, required: true },
   store: { type: String, trim: true, default: null },
   category: { type: String, trim: true, default: null },
+  // Place de l'ingrédient dans la liste de courses (voir applyUserPreferences) :
+  // - 'pantry' : toujours à la maison (huile, épices…), rangé dans la section repliée « En réserve » ;
+  // - 'never'  : jamais dans la liste (eau…) ;
+  // - 'normal' : explicitement normal (utile pour annuler un défaut comme « eau ») ;
+  // - null     : pas de réglage -> défaut (voir DEFAULT_NEVER_NAMES).
+  mode: { type: String, enum: ["normal", "pantry", "never"], default: null },
 });
 
 UserIngredientPreferenceSchema.pre("validate", function setLowerName(next) {

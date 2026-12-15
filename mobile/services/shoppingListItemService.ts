@@ -91,3 +91,20 @@ export const updateManualShoppingItemQuantity = async (id: string, quantity: num
   });
   if (!res.ok) throw new Error("Impossible de modifier la quantité");
 };
+
+// 🔹 « Il m'en manque » : sort un ingrédient « en réserve » de la section repliée pour cette période
+// uniquement (le réglage de l'ingrédient reste « en réserve »).
+export const setShoppingListItemNeeded = async (
+  name: string,
+  periodStart: string,
+  periodEnd: string,
+  needed: boolean
+): Promise<{ needed: boolean }> => {
+  const res = await fetch(`${API_BASE_URL}/shoppingListItems/needed`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: JSON.stringify({ name, periodStart, periodEnd, needed }),
+  });
+  if (!res.ok) throw new Error("Impossible de mettre à jour cet item");
+  return res.json();
+};

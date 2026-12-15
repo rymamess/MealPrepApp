@@ -39,6 +39,12 @@ export type ShoppingListItem = {
   checked: boolean;
   // true quand la quantité a été saisie à la main (et non calculée depuis les recettes) ;
   // `autoQuantity` / `autoUnit` donnent alors la valeur calculée automatiquement.
+  // Réglage de l'ingrédient (voir « Mes ingrédients ») : 'pantry' = toujours à la maison.
+  // `pantry` : la ligne est rangée dans la section repliée « En réserve » ; `needed` : l'utilisateur
+  // a marqué « il m'en manque » pour cette liste (la ligne est alors affichée normalement).
+  mode?: 'normal' | 'pantry' | 'never';
+  pantry?: boolean;
+  needed?: boolean;
   quantityEdited?: boolean;
   autoQuantity?: number;
   autoUnit?: string;

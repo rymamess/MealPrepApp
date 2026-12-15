@@ -26,4 +26,10 @@ export type IngredientPreference = {
   ingredientNameLower: string;
   store: string | null;
   category: string | null;
+  // null/absent = pas de réglage (défaut). 'never' = jamais dans la liste, 'pantry' = en réserve.
+  mode?: IngredientMode | null;
+  // Exclusion par défaut (ex. eau), pas encore un réglage enregistré.
+  isDefault?: boolean;
 };
+
+export type IngredientMode = 'normal' | 'pantry' | 'never';

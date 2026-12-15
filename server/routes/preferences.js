@@ -5,6 +5,9 @@ import UserCategoryStore from "../models/UserCategoryStore.js";
 import UserIngredientPreference from "../models/UserIngredientPreference.js";
 import { INGREDIENT_CATEGORIES } from "../models/Ingredient.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { DEFAULT_NEVER_NAMES } from "../utils/shoppingList.js";
+
+const INGREDIENT_MODES = ["normal", "pantry", "never"];
 
 const router = express.Router();
 
@@ -112,7 +115,20 @@ router.delete("/category-stores/:category", async (req, res) => {
 
 router.get("/ingredients", async (req, res) => {
   const prefs = await UserIngredientPreference.find({ userId: req.userId }).sort({ ingredientName: 1 });
-  res.json(prefs);
+  // Les exclusions par défaut (eau…) sont listées pour pouvoir être réactivées, tant que
+  // l'utilisateur n'a pas de réglage explicite sur cet ingrédient.
+  const known = new Set(prefs.map((p) => p.ingredientNameLower));
+  const defaults = DEFAULT_NEVER_NAMES.filter((name) => !known.has(name)).map((name) => ({
+    _id: `default:${name}`,
+    userId: req.userId,
+    ingredientName: name.charAt(0).toUpperCase() + name.slice(1),
+    ingredientNameLower: name,
+    store: null,
+    category: null,
+    mode: "never",
+    isDefault: true,
+  }));
+  res.json([...prefs.map((p) => p.toObject()), ...defaults].sort((a, b) => a.ingredientName.localeCompare(b.ingredientName)));
 });
 
 router.put("/ingredients/:name", async (req, res) => {
@@ -126,17 +142,24 @@ router.put("/ingredients/:name", async (req, res) => {
     const ingredientNameLower = ingredientName.toLowerCase();
     const existing = await UserIngredientPreference.findOne({ userId: req.userId, ingredientNameLower });
 
+    if (req.body.mode !== undefined && req.body.mode !== null && !INGREDIENT_MODES.includes(req.body.mode)) {
+      return res.status(400).json({ error: "Invalid mode" });
+    }
+
     const nextStore = store !== undefined ? store : existing?.store ?? null;
     const nextCategory = category !== undefined ? category : existing?.category ?? null;
+    let nextMode = req.body.mode !== undefined ? req.body.mode : existing?.mode ?? null;
+    // « normal » n'a de sens que pour annuler un défaut (eau) ; sinon c'est l'absence de réglage.
+    if (nextMode === "normal" && !DEFAULT_NEVER_NAMES.includes(ingredientNameLower)) nextMode = null;
 
-    if (!nextStore && !nextCategory) {
+    if (!nextStore && !nextCategory && !nextMode) {
       if (existing) await existing.deleteOne();
       return res.json({ deleted: true });
     }
 
     const updated = await UserIngredientPreference.findOneAndUpdate(
       { userId: req.userId, ingredientNameLower },
-      { $set: { ingredientName, store: nextStore, category: nextCategory } },
+      { $set: { ingredientName, store: nextStore, category: nextCategory, mode: nextMode } },
       { new: true, upsert: true, runValidators: true }
     );
     res.json(updated);
