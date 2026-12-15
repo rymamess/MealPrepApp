@@ -110,3 +110,31 @@ test('keeps a manual item separate from a recipe ingredient of the same name but
   );
   assert.equal(result.length, 2);
 });
+
+test('converts cups to grams for ingredients with a known density and merges with grams', () => {
+  const result = computeShoppingList([
+    entry({ ingredients: [{ name: 'Farine', quantity: 1, unit: 'tasse', category: 'Grains' }] }),
+    entry({ ingredients: [{ name: 'Farine', quantity: 275, unit: 'g', category: 'Grains' }] }),
+  ]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].quantity, 400);
+  assert.equal(result[0].unit, 'g');
+});
+
+test('converts cups to ml for ingredients without a known density and merges with ml', () => {
+  const result = computeShoppingList([
+    entry({ ingredients: [{ name: 'Lait', quantity: 0.5, unit: 'tasse', category: 'Dairy' }] }),
+    entry({ ingredients: [{ name: 'Lait', quantity: 380, unit: 'ml', category: 'Dairy' }] }),
+  ]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].quantity, 500);
+  assert.equal(result[0].unit, 'ml');
+});
+
+test('converts fractional cups (0.33 tasse of sucre roux) to rounded grams', () => {
+  const result = computeShoppingList([
+    entry({ ingredients: [{ name: 'sucre roux', quantity: 0.33, unit: 'tasse', category: 'Other' }] }),
+  ]);
+  assert.equal(result[0].quantity, 70);
+  assert.equal(result[0].unit, 'g');
+});

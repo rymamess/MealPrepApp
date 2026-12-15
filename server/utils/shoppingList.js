@@ -2,6 +2,19 @@ const MASS_UNITS = ['g', 'kg'];
 const VOLUME_UNITS = ['ml', 'l'];
 const DEFAULT_CATEGORY = 'Other';
 
+// Conversion des tasses (1 tasse = 240 ml). Pour les ingrédients dont la densité est connue
+// (grammes par tasse), la tasse est convertie en grammes et fusionnée avec la famille masse ;
+// sinon elle est convertie en ml et fusionnée avec la famille volume.
+const ML_PER_CUP = 240;
+const GRAMS_PER_CUP = {
+  'farine': 125,
+  'beurre': 227,
+  'sucre': 200,
+  'sucre roux': 213,
+  'sucre glace': 120,
+  'cacao': 85,
+};
+
 function scaleFactor(entry, recipe) {
   return entry.servings && recipe?.servings ? entry.servings / recipe.servings : 1;
 }
@@ -14,6 +27,14 @@ function toMl(quantity, unit) {
   return unit === 'l' ? quantity * 1000 : quantity;
 }
 
+// Normalise une quantité en tasses vers { unit: 'g' | 'ml', quantity }.
+function cupsToMetric(name, quantity) {
+  const gramsPerCup = GRAMS_PER_CUP[name];
+  return gramsPerCup
+    ? { unit: 'g', quantity: Math.round(quantity * gramsPerCup) }
+    : { unit: 'ml', quantity: Math.round(quantity * ML_PER_CUP) };
+}
+
 function getOrCreateGroup(groups, key, base) {
   const existing = groups.get(key);
   if (existing) return existing;
@@ -22,7 +43,7 @@ function getOrCreateGroup(groups, key, base) {
 }
 
 // Agrège une liste plate {name, quantity, unit, category, manualId?} par nom + famille
-// d'unité (masse: g/kg, volume: ml/l, sinon exact). Un item avec `manualId` marque le
+// d'unité (masse: g/kg, volume: ml/l, sinon exact ; les tasses sont converties en g ou ml). Un item avec `manualId` marque le
 // groupe comme contenant une contribution manuelle (au plus une, les items manuels étant
 // eux-mêmes fusionnés entre eux à la création) ; un groupe peut aussi contenir une
 // contribution "recette". `source`/`id` en sortie reflètent ce mélange :
@@ -33,8 +54,11 @@ function getOrCreateGroup(groups, key, base) {
 function aggregate(items) {
   const groups = new Map();
 
-  for (const { name, quantity, unit, category, manualId } of items) {
+  for (const item of items) {
+    const { name, category, manualId } = item;
     const key = name.trim().toLowerCase();
+    let { quantity, unit } = item;
+    if (unit === 'tasse') ({ quantity, unit } = cupsToMetric(key, quantity));
     const itemCategory = category || DEFAULT_CATEGORY;
     const isManual = Boolean(manualId);
 
