@@ -35,6 +35,11 @@ app.use((req, res, next) => {
   next();
 });
 
+// Version déployée (Render fournit RENDER_GIT_COMMIT) : permet de vérifier qu'un push est en ligne.
+app.get("/version", (req, res) => {
+  res.json({ commit: (process.env.RENDER_GIT_COMMIT || "unknown").slice(0, 7) });
+});
+
 app.get("/", (req, res) => {
   res.send("🍲 MealPrep API is running!");
 });
