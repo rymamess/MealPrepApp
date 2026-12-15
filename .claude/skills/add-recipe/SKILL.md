@@ -59,7 +59,13 @@ donnée par l'utilisateur. Signale chaque valeur déduite à la validation (« c
 **Portions : toujours renseignées.** Si le texte ne donne pas `servings`, déduis-le de façon logique
 d'après les quantités (par exemple 500 g de mascarpone + 4 œufs → tiramisu, 6 ; 3 bananes → banana bread,
 8 tranches). Ne remplace jamais une valeur donnée par l'utilisateur. Signale-la à la validation
-(« portions déduites »). `quantity` est un nombre
+(« portions déduites »).
+
+**Temps de préparation : toujours renseigné.** Si le texte ne donne pas `prepTime`, déduis-le de façon
+logique d'après les étapes avant cuisson (découpe, mélange, infusion active…), sans compter la cuisson ni
+les temps de repos passifs (frigo, levée) : par exemple banana bread → 15 min, tiramisu → 30 min.
+Ne remplace jamais une valeur donnée par l'utilisateur. Signale-le à la validation
+(« préparation déduite »). `quantity` est un nombre
 (`0` pour « au goût »). Les épices et aromates secs vont dans `spices` (unité `pincée` par défaut).
 `photo` est facultatif (voir « Photo »). Ne mets jamais `userId` dans le corps.
 
