@@ -65,7 +65,13 @@ d'après les quantités (par exemple 500 g de mascarpone + 4 œufs → tiramisu,
 logique d'après les étapes avant cuisson (découpe, mélange, infusion active…), sans compter la cuisson ni
 les temps de repos passifs (frigo, levée) : par exemple banana bread → 15 min, tiramisu → 30 min.
 Ne remplace jamais une valeur donnée par l'utilisateur. Signale-le à la validation
-(« préparation déduite »). `quantity` est un nombre
+(« préparation déduite »).
+
+**Difficulté : toujours renseignée.** Si le texte ne donne pas `difficulty`, déduis-la de façon logique
+(`Easy`, `Medium` ou `Hard`) d'après le nombre d'étapes, les techniques (émulsion, blancs en neige,
+caramel, pâte levée, cuisson au bain-marie) et la précision requise : par exemple banana bread → `Easy`,
+tiramisu → `Medium`, crème brûlée → `Medium`. Ne remplace jamais une valeur donnée par l'utilisateur.
+Signale-la à la validation (« difficulté déduite »). `quantity` est un nombre
 (`0` pour « au goût »). Les épices et aromates secs vont dans `spices` (unité `pincée` par défaut).
 `photo` est facultatif (voir « Photo »). Ne mets jamais `userId` dans le corps.
 
