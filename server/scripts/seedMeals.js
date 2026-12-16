@@ -729,7 +729,7 @@ const SEED_MEALS = [
       "Faire revenir l'oignon et l'ail hachés, ajouter le bœuf et le dorer, puis verser la sauce tomate et l'origan et laisser mijoter 20 minutes. Préparer la béchamel : faire fondre le beurre, ajouter la farine, cuire 1 minute, verser le lait en fouettant et cuire jusqu'à épaississement, puis assaisonner de sel, poivre et muscade. Dans un plat allant au four, alterner couches de sauce à la viande, de feuilles de lasagne et de béchamel, en terminant par de la béchamel. Couvrir de mozzarella et de parmesan. Cuire au four à 190°C environ 40 minutes jusqu'à ce que le dessus soit doré. Laisser reposer 10 minutes avant de couper.",
   },
   {
-    name: "Pâté chinois",
+    name: "Hachis Parmentier",
     photo: "https://upload.wikimedia.org/wikipedia/commons/7/76/Shepherd%27s_pie_%2822470901009%29.jpg",
     category: "Dinner",
     prepTime: 25,
@@ -741,18 +741,20 @@ const SEED_MEALS = [
     ingredients: [
       { name: "Bœuf haché", quantity: 600, unit: "g", category: "Meat" },
       { name: "Oignon", quantity: 1, unit: "unité", category: "Vegetables" },
-      { name: "Maïs", quantity: 400, unit: "g", category: "Vegetables" },
+      { name: "Ail", quantity: 2, unit: "unité", category: "Vegetables" },
       { name: "Pomme de terre", quantity: 1, unit: "kg", category: "Vegetables" },
       { name: "Beurre", quantity: 50, unit: "g", category: "Dairy" },
       { name: "Lait", quantity: 100, unit: "ml", category: "Dairy" },
+      { name: "Fromage gruyère", quantity: 60, unit: "g", category: "Dairy" },
     ],
     spices: [
-      { name: "Paprika", quantity: 1, unit: "c. à café", category: "Spices" },
+      { name: "Thym", quantity: 1, unit: "c. à café", category: "Spices" },
+      { name: "Muscade", quantity: 1, unit: "pincée", category: "Spices" },
       { name: "Sel", quantity: 1, unit: "c. à café", category: "Spices" },
       { name: "Poivre noir", quantity: 1, unit: "pincée", category: "Spices" },
     ],
     description:
-      "Cuire les pommes de terre pelées dans l'eau bouillante salée 20 minutes, puis les égoutter et les écraser avec le beurre et le lait pour obtenir une purée lisse. Pendant ce temps, faire revenir l'oignon haché, ajouter le bœuf haché, le sel, le poivre et le paprika, et cuire jusqu'à ce que la viande soit dorée. Étaler la viande au fond d'un plat, recouvrir du maïs égoutté, puis de la purée. Cuire au four à 190°C environ 25 minutes jusqu'à ce que le dessus soit légèrement doré.",
+      "Cuire les pommes de terre pelées dans l'eau bouillante salée 20 minutes, puis les égoutter et les écraser avec le beurre, le lait et la muscade pour obtenir une purée lisse. Pendant ce temps, faire revenir l'oignon et l'ail hachés, ajouter le bœuf haché, le thym, le sel et le poivre, et cuire jusqu'à ce que la viande soit dorée. Étaler la viande au fond d'un plat, recouvrir de purée et parsemer de gruyère râpé. Cuire au four à 190°C environ 25 minutes jusqu'à ce que le dessus soit gratiné.",
   },
   {
     name: "Gratin dauphinois",
@@ -965,6 +967,59 @@ const SEED_MEALS = [
     ],
     description:
       "Préchauffer le four à 175°C et beurrer un moule à pain. Écraser les bananes bien mûres à la fourchette. Mélanger le beurre fondu avec le sucre, ajouter les œufs puis les bananes. Incorporer la farine, la levure, la cannelle et le sel jusqu'à ce que la pâte soit homogène, sans trop mélanger. Verser dans le moule et cuire 50 à 55 minutes : une lame plantée au centre doit ressortir propre. Laisser tiédir avant de démouler.",
+  },
+
+  {
+    name: "Riz sauté aux légumes et à l'œuf",
+    photo: "https://upload.wikimedia.org/wikipedia/commons/9/9b/Fried_rice_in_home.jpg",
+    category: ["Lunch", "Dinner"],
+    prepTime: 15,
+    cookTime: 15,
+    cookMode: "Plaque",
+    difficulty: "Easy",
+    servings: 4,
+    ingredients: [
+      { name: "Riz", quantity: 300, unit: "g", category: "Grains" },
+      { name: "Œufs", quantity: 3, unit: "unité", category: "Dairy" },
+      { name: "Carotte", quantity: 2, unit: "unité", category: "Vegetables" },
+      { name: "Maïs", quantity: 150, unit: "g", category: "Vegetables" },
+      { name: "Oignon", quantity: 1, unit: "unité", category: "Vegetables" },
+      { name: "Ail", quantity: 2, unit: "unité", category: "Vegetables" },
+      { name: "Sauce soya", quantity: 3, unit: "c. à soupe", category: "Condiments" },
+      { name: "Huile végétale", quantity: 2, unit: "c. à soupe", category: "Condiments" },
+    ],
+    spices: [
+      { name: "Gingembre moulu", quantity: 1, unit: "c. à café", category: "Spices" },
+      { name: "Poivre noir", quantity: 1, unit: "pincée", category: "Spices" },
+    ],
+    description:
+      "Cuire le riz à l'avance et le laisser refroidir (idéalement de la veille). Faire chauffer l'huile dans un grand wok ou une grande poêle, y faire sauter l'oignon, l'ail et les carottes en petits dés 5 minutes. Pousser les légumes sur le côté, verser les œufs battus et les brouiller. Ajouter le riz et le maïs, mélanger à feu vif 4 à 5 minutes, assaisonner de sauce soya, de gingembre et de poivre. Servir bien chaud.",
+  },
+  {
+    name: "Salade grecque",
+    photo: "https://upload.wikimedia.org/wikipedia/commons/7/7a/Greek_Salad_from_Thessaloniki.jpg",
+    category: "Lunch",
+    prepTime: 15,
+    cookTime: 0,
+    cookMode: "Aucune",
+    difficulty: "Easy",
+    servings: 4,
+    ingredients: [
+      { name: "Tomate", quantity: 4, unit: "unité", category: "Vegetables" },
+      { name: "Concombre", quantity: 1, unit: "unité", category: "Vegetables" },
+      { name: "Oignon rouge", quantity: 0.5, unit: "unité", category: "Vegetables" },
+      { name: "Poivron", quantity: 1, unit: "unité", category: "Vegetables" },
+      { name: "Fromage feta", quantity: 200, unit: "g", category: "Dairy" },
+      { name: "Olives noires", quantity: 80, unit: "g", category: "Other" },
+      { name: "Huile d'olive", quantity: 4, unit: "c. à soupe", category: "Condiments" },
+    ],
+    spices: [
+      { name: "Origan", quantity: 1, unit: "c. à café", category: "Spices" },
+      { name: "Sel", quantity: 1, unit: "pincée", category: "Spices" },
+      { name: "Poivre noir", quantity: 1, unit: "pincée", category: "Spices" },
+    ],
+    description:
+      "Couper les tomates en quartiers, le concombre en demi-rondelles, le poivron en lanières et l'oignon rouge en fines rondelles. Disposer les légumes dans un saladier avec les olives. Poser le bloc de feta (ou des cubes) par-dessus, arroser d'huile d'olive, saupoudrer d'origan, de sel et de poivre. Servir frais, avec du pain.",
   },
 ];
 
