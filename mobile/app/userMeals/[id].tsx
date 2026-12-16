@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { MealDetailContent } from '@/components/MealDetailContent';
 import { deleteUserMeal, getUserMeal } from '@/services/userMealService';
@@ -13,29 +13,39 @@ export default function UserMealDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadUserMeal = async (mealId: string) => {
-      try {
-        const data = await getUserMeal(mealId);
-        setMeal(data);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Erreur lors de la récupération de la recette";
-        setError(message);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const hasLoadedRef = useRef(false);
 
-    if (typeof id === 'string') {
-      setLoading(true);
+  // Recharge à chaque retour sur l'écran (ex. après une modification) pour afficher les données à jour.
+  useFocusEffect(
+    useCallback(() => {
+      if (typeof id !== 'string') {
+        setMeal(null);
+        setError('Identifiant de recette invalide');
+        setLoading(false);
+        return;
+      }
+      let cancelled = false;
+      // Spinner uniquement au premier chargement, pour éviter un clignotement au retour.
+      if (!hasLoadedRef.current) setLoading(true);
       setError(null);
-      loadUserMeal(id);
-    } else {
-      setMeal(null);
-      setError('Identifiant de recette invalide');
-      setLoading(false);
-    }
-  }, [id]);
+      getUserMeal(id)
+        .then((data) => {
+          if (cancelled) return;
+          setMeal(data);
+          hasLoadedRef.current = true;
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setError(err instanceof Error ? err.message : "Erreur lors de la récupération de la recette");
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [id]),
+  );
 
   const handleEdit = () => {
     if (typeof id === 'string') router.push({ pathname: '/userMeals/edit/[id]', params: { id } });

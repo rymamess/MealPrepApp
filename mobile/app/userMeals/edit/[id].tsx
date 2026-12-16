@@ -58,6 +58,7 @@ export default function EditUserMealPage() {
       onChange={handleChange}
       onSubmit={handleSave}
       submitLabel="Mettre à jour"
+      heading="Modifier ta recette"
     />
   );
 }
