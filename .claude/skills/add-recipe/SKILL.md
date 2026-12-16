@@ -84,6 +84,12 @@ Signale-la à la validation (« difficulté déduite »). `quantity` est un nomb
    Réutilise le nom **exact** de l'ingrédient existant (catalogue ou perso) quand c'est le même
    produit (« tomates » ↔ « Tomate »). N'assimile pas des produits différents (« crème fraîche » ≠ « crème
    liquide », « oignon » ≠ « oignon vert »). Dans le doute, pose la question.
+   **Conserve / boîte** : si le texte précise « en conserve », « en boîte » ou « boîte de… » (lentilles, pois
+   chiches, maïs, thon, tomates, champignons…), l'ingrédient est la version en conserve, pas la version
+   sèche ou fraîche. Rapproche-le d'un ingrédient existant nommé « X en conserve » ; s'il n'existe pas,
+   prévois de le créer sous le nom « X en conserve » (ne réutilise pas « X » tout court, qui désigne le produit
+   sec ou frais). Exceptions : un ingrédient dont le nom existant désigne déjà la conserve (« Thon »,
+   « champignon en conserve ») se réutilise tel quel.
    Pour un ingrédient absent : prépare sa création avec la catégorie la plus adaptée.
 3bis. **Photo (recette connue uniquement)** : si c'est un plat connu (crème brûlée, lasagnes…) ou si
    l'utilisateur donne une URL d'image, prépare une photo (section « Photo »). Sinon, n'en cherche pas.
