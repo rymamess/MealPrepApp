@@ -11,9 +11,9 @@ import { usePlanningPeriod } from '@/contexts/PlanningPeriodContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
 import { isNetworkError } from '@/services/apiClient';
-import { deleteMealPlanEntry, fetchMealPlan, resetMealPlanPeriod } from '@/services/mealPlanService';
+import { deleteMealPlanEntry, fetchMealPlan, resetMealPlanPeriod, updateMealPlanEntry } from '@/services/mealPlanService';
 import { MealPlanEntry, MealType } from '@/types/MealPlan';
-import { formatDayLabel, parseISODate } from '@/utils/week';
+import { addDays, formatDayLabel, formatISODate, parseISODate } from '@/utils/week';
 
 const MEAL_TYPES: { value: MealType; label: string }[] = [
   { value: 'Breakfast', label: 'Déjeuner' },
@@ -140,6 +140,54 @@ export default function PlanningScreen() {
     }
   };
 
+  // Prochaine période : elle commence le lendemain de la fin de la période courante et garde sa durée.
+  const nextPeriod = useMemo(() => {
+    const start = parseISODate(periodStart);
+    const end = parseISODate(periodEnd);
+    const lengthDays = Math.round((end.getTime() - start.getTime()) / (24 * 60 * 60 * 1000)) + 1;
+    const nextStart = addDays(end, 1);
+    return { start: formatISODate(nextStart), end: formatISODate(addDays(nextStart, lengthDays - 1)), lengthDays };
+  }, [periodStart, periodEnd]);
+
+  // Déplace le repas dans la prochaine période (portions et type inchangés). Un jour prévu est
+  // décalé du même nombre de jours que la période.
+  const handleMoveToNext = async (entry: MealPlanEntry) => {
+    try {
+      await updateMealPlanEntry(entry._id, {
+        periodStart: nextPeriod.start,
+        periodEnd: nextPeriod.end,
+        plannedDay: entry.plannedDay
+          ? formatISODate(addDays(parseISODate(entry.plannedDay), nextPeriod.lengthDays))
+          : null,
+      });
+      refresh();
+    } catch (err) {
+      Alert.alert(
+        'Erreur',
+        isNetworkError(err)
+          ? 'Pas de connexion : impossible de déplacer ce repas pour le moment.'
+          : err instanceof Error
+            ? err.message
+            : 'Impossible de déplacer ce repas'
+      );
+    }
+  };
+
+  const openEntryMenu = (entry: MealPlanEntry) => {
+    const recipe = entry.itemId;
+    const name = recipe && typeof recipe === 'object' ? recipe.name : 'Recette supprimée';
+    const fmt = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    Alert.alert(name, undefined, [
+      {
+        text: `Déplacer à la période suivante (${fmt(nextPeriod.start)} – ${fmt(nextPeriod.end)})`,
+        onPress: () => handleMoveToNext(entry),
+      },
+      { text: 'Modifier', onPress: () => handleEdit(entry) },
+      { text: 'Retirer', style: 'destructive', onPress: () => handleRemove(entry) },
+      { text: 'Annuler', style: 'cancel' },
+    ]);
+  };
+
   const handleEdit = (entry: MealPlanEntry) => {
     router.push({
       pathname: '/planning/configure-entry',
@@ -211,10 +259,17 @@ export default function PlanningScreen() {
                     const recipe = entry.itemId;
                     const recipeName = recipe && typeof recipe === 'object' ? recipe.name : null;
                     return (
-                      <View key={entry._id} style={[styles.entryRow, { borderColor: theme.border }]}>
+                      <Pressable
+                        key={entry._id}
+                        style={[styles.entryRow, { borderColor: theme.border }]}
+                        onLongPress={() => openEntryMenu(entry)}
+                        delayLongPress={350}
+                      >
                         <Pressable
                           style={styles.entryInfo}
                           onPress={() => handleOpen(entry)}
+                          onLongPress={() => openEntryMenu(entry)}
+                          delayLongPress={350}
                           disabled={!recipeName}
                           accessibilityRole="button"
                           accessibilityLabel={`Ouvrir la recette ${recipeName ?? ''}`}
@@ -235,7 +290,7 @@ export default function PlanningScreen() {
                             <Text style={[styles.actionLabel, { color: '#d64545' }]}>Retirer</Text>
                           </Pressable>
                         </View>
-                      </View>
+                      </Pressable>
                     );
                   })
                 )}
