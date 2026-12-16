@@ -15,6 +15,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useActionMenu } from '@/components/ActionMenu';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { toggleFavoriteMeal } from '@/services/mealService';
@@ -53,6 +54,7 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
   const contrastColor = getContrastTextColor(theme.tint);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const actionMenu = useActionMenu();
 
   const baseServings = meal.servings && meal.servings > 0 ? meal.servings : 1;
 
@@ -103,10 +105,9 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
   };
 
   const openOwnerMenu = () => {
-    Alert.alert(meal.name, undefined, [
-      ...(onEdit ? [{ text: 'Modifier', onPress: onEdit }] : []),
-      ...(onDelete ? [{ text: 'Supprimer', style: 'destructive' as const, onPress: onDelete }] : []),
-      { text: 'Annuler', style: 'cancel' as const },
+    actionMenu.show(meal.name, [
+      ...(onEdit ? [{ label: 'Modifier', onPress: onEdit }] : []),
+      ...(onDelete ? [{ label: 'Supprimer', destructive: true, onPress: onDelete }] : []),
     ]);
   };
 
@@ -175,6 +176,7 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      {actionMenu.element}
       <Stack.Screen
         options={{
           title: '',

@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, AppState, Modal, Pressable, ScrollView, Share
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
+import { useActionMenu } from '@/components/ActionMenu';
 import { IngredientPickerModal } from '@/components/IngredientPickerModal';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PeriodPicker } from '@/components/PeriodPicker';
@@ -81,6 +82,7 @@ export default function ShoppingListScreen() {
   const [pendingQuantity, setPendingQuantity] = useState('1');
   const [pendingUnit, setPendingUnit] = useState<Unit>('unité');
   const [submittingManual, setSubmittingManual] = useState(false);
+  const actionMenu = useActionMenu();
   const [pantryExpanded, setPantryExpanded] = useState(false);
   const [storeMenuItem, setStoreMenuItem] = useState<ShoppingListItem | null>(null);
   const [movingItem, setMovingItem] = useState(false);
@@ -408,21 +410,16 @@ export default function ShoppingListScreen() {
   // Appui long sur un article : changer de magasin (vue Magasin), mettre en réserve ou exclure.
   const openItemMenu = (item: ShoppingListItem) => {
     const isPantry = item.mode === 'pantry';
-    Alert.alert(item.name, undefined, [
+    actionMenu.show(item.name, [
       ...(viewMode === 'store' && !item.pantry
-        ? [{ text: 'Changer de magasin', onPress: () => setStoreMenuItem(item) }]
+        ? [{ label: 'Changer de magasin', onPress: () => setStoreMenuItem(item) }]
         : []),
       ...(item.pantry
-        ? [{ text: 'Ne plus mettre en réserve', onPress: () => setItemMode(item.name, 'normal') }]
+        ? [{ label: 'Ne plus mettre en réserve', onPress: () => setItemMode(item.name, 'normal') }]
         : isPantry
-          ? [{ text: 'Remettre en réserve', onPress: () => setItemNeeded(item, false) }]
-          : [{ text: 'Toujours en réserve', onPress: () => setItemMode(item.name, 'pantry') }]),
-      {
-        text: 'Ne plus jamais afficher',
-        style: 'destructive' as const,
-        onPress: () => setItemMode(item.name, 'never'),
-      },
-      { text: 'Annuler', style: 'cancel' as const },
+          ? [{ label: 'Remettre en réserve', onPress: () => setItemNeeded(item, false) }]
+          : [{ label: 'Toujours en réserve', onPress: () => setItemMode(item.name, 'pantry') }]),
+      { label: 'Ne plus jamais afficher', destructive: true, onPress: () => setItemMode(item.name, 'never') },
     ]);
   };
 
@@ -463,6 +460,7 @@ export default function ShoppingListScreen() {
 
   return (
     <ThemedView safeTop style={styles.container}>
+      {actionMenu.element}
       <PeriodPicker
         periodStart={periodStart}
         periodEnd={periodEnd}
