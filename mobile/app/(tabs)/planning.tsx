@@ -3,7 +3,6 @@ import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, 
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useActionMenu } from '@/components/ActionMenu';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PeriodPicker } from '@/components/PeriodPicker';
 import { ThemedView } from '@/components/themed-view';
@@ -28,7 +27,6 @@ export default function PlanningScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
   const router = useRouter();
-  const actionMenu = useActionMenu();
   const { periodStart, periodEnd, setPeriodStart, setPeriodEnd } = usePlanningPeriod();
 
   const fetcher = useCallback(() => fetchMealPlan(periodStart, periodEnd), [periodStart, periodEnd]);
@@ -179,13 +177,14 @@ export default function PlanningScreen() {
     const recipe = entry.itemId;
     const name = recipe && typeof recipe === 'object' ? recipe.name : 'Recette supprimée';
     const fmt = (iso: string) => parseISODate(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-    actionMenu.show(name, [
+    Alert.alert(name, undefined, [
       {
-        label: `Déplacer à la période suivante (${fmt(nextPeriod.start)} – ${fmt(nextPeriod.end)})`,
+        text: `Déplacer à la période suivante (${fmt(nextPeriod.start)} – ${fmt(nextPeriod.end)})`,
         onPress: () => handleMoveToNext(entry),
       },
-      { label: 'Modifier', onPress: () => handleEdit(entry) },
-      { label: 'Retirer', destructive: true, onPress: () => handleRemove(entry) },
+      { text: 'Modifier', onPress: () => handleEdit(entry) },
+      { text: 'Retirer', style: 'destructive', onPress: () => handleRemove(entry) },
+      { text: 'Annuler', style: 'cancel' },
     ]);
   };
 
@@ -210,7 +209,6 @@ export default function PlanningScreen() {
 
   return (
     <ThemedView safeTop style={styles.container}>
-      {actionMenu.element}
       <PeriodPicker
         periodStart={periodStart}
         periodEnd={periodEnd}

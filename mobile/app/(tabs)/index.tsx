@@ -3,7 +3,6 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { useActionMenu } from '@/components/ActionMenu';
 import { MealCard } from '@/components/MealCard';
 import { MealFilterModal } from '@/components/MealFilterModal';
 import { MealDisplayModeButton } from '@/components/MealDisplayModeButton';
@@ -36,7 +35,6 @@ const SEGMENTS: Segment[] = [
 
 export default function HomeScreen() {
   const router = useRouter();
-  const actionMenu = useActionMenu();
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
   const [segment, setSegment] = useState<SegmentKey>('personal');
@@ -140,9 +138,10 @@ export default function HomeScreen() {
             display.mode === 'list'
               ? undefined
               : () =>
-                  actionMenu.show(userMeal.name, [
-                    { label: 'Modifier', onPress: edit },
-                    { label: 'Supprimer', destructive: true, onPress: () => confirmDelete(userMeal._id) },
+                  Alert.alert(userMeal.name, undefined, [
+                    { text: 'Modifier', onPress: edit },
+                    { text: 'Supprimer', style: 'destructive', onPress: () => confirmDelete(userMeal._id) },
+                    { text: 'Annuler', style: 'cancel' },
                   ])
           }
         />
@@ -182,7 +181,6 @@ export default function HomeScreen() {
 
   return (
     <ThemedView safeTop style={styles.container}>
-      {actionMenu.element}
       <View style={styles.headerRow}>
         <View style={[styles.segmentedControl, { borderColor: theme.border, backgroundColor: theme.card }]}>
           {SEGMENTS.map((item) => {
