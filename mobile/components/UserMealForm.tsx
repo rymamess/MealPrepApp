@@ -1,3 +1,5 @@
+import { useTemperatureUnit } from '@/contexts/TemperatureUnitContext';
+import { celsiusToDisplay, displayToCelsius } from '@/utils/temperature';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -96,6 +98,9 @@ export const UserMealForm: React.FC<Props> = ({
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0);
   const [pickerTarget, setPickerTarget] = useState<{ listKey: 'ingredients' | 'spices'; index: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const { unit: temperatureUnit } = useTemperatureUnit();
+  // Texte saisi dans l'unité choisie ; null tant que l'utilisateur n'a pas touché au champ.
+  const [tempText, setTempText] = useState<string | null>(null);
 
   const activeStep = steps[activeStepIndex];
   const isLastStep = activeStepIndex === steps.length - 1;
@@ -238,10 +243,15 @@ export const UserMealForm: React.FC<Props> = ({
                 />
               </View>
               <InputField
-                label="Température (°C)"
+                label={`Température (°${temperatureUnit})`}
                 placeholder="Optionnel"
-                value={meal.cookTemp ?? ''}
-                onChangeText={(text) => onChange('cookTemp', text.replace(/[^0-9]/g, ''))}
+                value={tempText ?? (meal.cookTemp ? String(celsiusToDisplay(Number(meal.cookTemp), temperatureUnit)) : '')}
+                onChangeText={(text) => {
+                  // La recette est toujours stockée en °C ; la saisie se fait dans l'unité choisie.
+                  const digits = text.replace(/[^0-9]/g, '');
+                  setTempText(digits);
+                  onChange('cookTemp', digits ? String(displayToCelsius(Number(digits), temperatureUnit)) : '');
+                }}
                 theme={theme}
                 keyboardType="number-pad"
                 style={styles.rowItem}

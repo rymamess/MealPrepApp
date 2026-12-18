@@ -6,6 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePlanningPeriod } from '@/contexts/PlanningPeriodContext';
+import { useTemperatureUnit } from '@/contexts/TemperatureUnitContext';
 import { MAX_PERIOD_LENGTH_DAYS, MIN_PERIOD_LENGTH_DAYS } from '@/services/planningPeriodStorage';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -18,6 +19,7 @@ export default function ProfileScreen() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const { defaultLengthDays, setDefaultLengthDays } = usePlanningPeriod();
+  const { unit: temperatureUnit, setUnit: setTemperatureUnit } = useTemperatureUnit();
   const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
@@ -74,6 +76,33 @@ export default function ProfileScreen() {
         </View>
         <Text style={[styles.name, { color: theme.text }]}>
           Sert au planning et à la liste de courses. Tu peux toujours modifier les dates d&apos;une période.
+        </Text>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Text style={[styles.label, { color: `${theme.text}99` }]}>Unité de température</Text>
+        <View style={styles.presetRow}>
+          {(['C', 'F'] as const).map((value) => {
+            const active = value === temperatureUnit;
+            return (
+              <Pressable
+                key={value}
+                style={[
+                  styles.presetChip,
+                  { borderColor: active ? theme.tint : theme.border },
+                  active && { backgroundColor: `${theme.tint}22` },
+                ]}
+                onPress={() => setTemperatureUnit(value)}
+              >
+                <Text style={{ color: active ? theme.tint : theme.text, fontWeight: '600' }}>
+                  {value === 'C' ? 'Celsius (°C)' : 'Fahrenheit (°F)'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={[styles.name, { color: theme.text }]}>
+          Affichage et saisie de la température de cuisson. Les recettes restent enregistrées en °C.
         </Text>
       </View>
 

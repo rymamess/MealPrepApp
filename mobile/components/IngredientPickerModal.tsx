@@ -1,3 +1,4 @@
+import { matchesSearch, normalizeSearch } from '@/utils/search';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -61,10 +62,10 @@ export function IngredientPickerModal({ visible, onClose, onSelect, defaultCateg
   };
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = normalizeSearch(search);
     return items.filter((item) => {
       if (!categories.includes(item.category)) return false;
-      if (query && !item.name.toLowerCase().includes(query)) return false;
+      if (!matchesSearch(item.name, query)) return false;
       return true;
     });
   }, [items, search, categories]);

@@ -1,3 +1,4 @@
+import { matchesSearch, normalizeSearch } from '@/utils/search';
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -51,9 +52,9 @@ export default function PickRecipeScreen() {
   const contrastColor = getContrastTextColor(theme.tint);
 
   const filteredData = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = normalizeSearch(search);
     return activeCollection.data
-      .filter((meal) => !query || meal.name.toLowerCase().includes(query))
+      .filter((meal) => matchesSearch(meal.name, query))
       .filter((meal) => !showFavoritesOnly || meal.isFavorite)
       .filter((meal) => matchesMealFilters(meal, filters));
   }, [activeCollection.data, search, showFavoritesOnly, filters]);

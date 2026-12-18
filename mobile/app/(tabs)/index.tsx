@@ -19,6 +19,7 @@ import { deleteUserMeal, getUserMeals } from '@/services/userMealService';
 import { Meal } from '@/types/Meal';
 import { UserMeal } from '@/types/UserMeal';
 import { DEFAULT_MEAL_FILTERS, MealFilters, countActiveMealFilters, matchesMealFilters } from '@/utils/mealFilters';
+import { matchesSearch, normalizeSearch } from '@/utils/search';
 import { consumePendingScrollTarget } from '@/utils/pendingScrollTarget';
 
 type SegmentKey = 'discover' | 'personal';
@@ -66,9 +67,9 @@ export default function HomeScreen() {
 
   const activeData = useMemo(() => {
     const data = segment === 'discover' ? publicMeals.data : (personalMeals.data as Meal[]);
-    const query = search.trim().toLowerCase();
+    const query = normalizeSearch(search);
     return data
-      .filter((meal) => !query || meal.name.toLowerCase().includes(query))
+      .filter((meal) => matchesSearch(meal.name, query))
       .filter((meal) => !showFavoritesOnly || meal.isFavorite)
       .filter((meal) => matchesMealFilters(meal, filters));
   }, [segment, publicMeals.data, personalMeals.data, search, showFavoritesOnly, filters]);

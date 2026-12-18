@@ -16,11 +16,13 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
+import { useTemperatureUnit } from '@/contexts/TemperatureUnitContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { toggleFavoriteMeal } from '@/services/mealService';
 import { getStoredPeriod } from '@/services/planningPeriodStorage';
 import { Ingredient, Meal, MEAL_CATEGORY_LABELS } from '@/types/Meal';
 import { getContrastTextColor } from '@/utils/color';
+import { formatTemperature } from '@/utils/temperature';
 import { capitalize, formatQuantity, parseSteps } from '@/utils/mealDetail';
 import { difficultyLabel, formatMinutes, formatTotalTime } from '@/utils/mealFormat';
 import { addDays, formatISODate } from '@/utils/week';
@@ -53,6 +55,7 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
   const contrastColor = getContrastTextColor(theme.tint);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { unit: temperatureUnit } = useTemperatureUnit();
 
   const baseServings = meal.servings && meal.servings > 0 ? meal.servings : 1;
 
@@ -120,7 +123,7 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
     meal.cookMode === 'Aucune'
       ? 'Sans cuisson'
       : meal.cookMode
-        ? `${meal.cookMode}${meal.cookTemp ? ` · ${meal.cookTemp} °C` : ''}`
+        ? `${meal.cookMode}${meal.cookTemp ? ` · ${formatTemperature(meal.cookTemp, temperatureUnit)}` : ''}`
         : null;
 
   const tiles: { icon: string; label: string; value: string; detail?: string }[] = [
