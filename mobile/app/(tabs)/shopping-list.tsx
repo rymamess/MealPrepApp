@@ -81,6 +81,8 @@ export default function ShoppingListScreen() {
   const [pendingQuantity, setPendingQuantity] = useState('1');
   const [pendingUnit, setPendingUnit] = useState<Unit>('unité');
   const [submittingManual, setSubmittingManual] = useState(false);
+  // Filtre « À acheter » : masque les articles déjà cochés.
+  const [hideChecked, setHideChecked] = useState(false);
   const [pantryExpanded, setPantryExpanded] = useState(false);
   const [storeMenuItem, setStoreMenuItem] = useState<ShoppingListItem | null>(null);
   const [movingItem, setMovingItem] = useState(false);
@@ -180,7 +182,11 @@ export default function ShoppingListScreen() {
     () => items.filter((item) => item.pantry).sort((a, b) => a.name.localeCompare(b.name)),
     [items]
   );
-  const mainItems = useMemo(() => items.filter((item) => !item.pantry), [items]);
+  const mainItems = useMemo(
+    () => items.filter((item) => !item.pantry && !(hideChecked && item.checked)),
+    [items, hideChecked]
+  );
+  const allChecked = hideChecked && items.some((item) => !item.pantry) && mainItems.length === 0;
 
   const sections = useMemo<Section[]>(() => {
     if (viewMode === 'store') {
@@ -505,6 +511,20 @@ export default function ShoppingListScreen() {
               })}
             </View>
             <Pressable
+              style={[
+                styles.shareButton,
+                { borderColor: hideChecked ? theme.tint : theme.border },
+                hideChecked && { backgroundColor: `${theme.tint}22` },
+              ]}
+              onPress={() => setHideChecked((prev) => !prev)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityState={{ selected: hideChecked }}
+              accessibilityLabel={hideChecked ? 'Afficher aussi les articles cochés' : 'Afficher seulement les articles à acheter'}
+            >
+              <MaterialCommunityIcons name="checkbox-blank-outline" size={22} color={theme.tint} />
+            </Pressable>
+            <Pressable
               style={[styles.shareButton, { borderColor: theme.border }]}
               onPress={handleShare}
               hitSlop={6}
@@ -659,6 +679,10 @@ export default function ShoppingListScreen() {
                   })
                 : null}
             </View>
+          ) : null}
+
+          {allChecked ? (
+            <Text style={[styles.emptyText, { color: `${theme.text}88` }]}>Tout est coché, il ne reste rien à acheter.</Text>
           ) : null}
 
           {items.length === 0 ? (
