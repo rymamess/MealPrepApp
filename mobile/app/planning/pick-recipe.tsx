@@ -17,12 +17,20 @@ import { useMealCollection } from '@/hooks/useMealCollection';
 import { useMealDisplayMode } from '@/hooks/useMealDisplayMode';
 import { fetchMeals, toggleFavoriteMeal } from '@/services/mealService';
 import { getUserMeals } from '@/services/userMealService';
-import { Meal } from '@/types/Meal';
+import { Meal, MealCategory } from '@/types/Meal';
 import { MealType } from '@/types/MealPlan';
 import { getContrastTextColor } from '@/utils/color';
 import { DEFAULT_MEAL_FILTERS, MealFilters, countActiveMealFilters, matchesMealFilters } from '@/utils/mealFilters';
 
 type SegmentKey = 'discover' | 'personal';
+
+// Catégories de recettes proposées d'office selon le repas choisi : « Dîner » et « Souper » partagent
+// les mêmes recettes (Lunch + Dinner) ; les autres repas filtrent sur leur propre catégorie.
+// L'utilisateur peut modifier ce filtre depuis le bouton de filtres.
+const defaultCategoriesFor = (mealType: MealType | undefined): MealCategory[] => {
+  if (mealType === 'Lunch' || mealType === 'Dinner') return ['Lunch', 'Dinner'];
+  return mealType ? [mealType] : [];
+};
 
 export default function PickRecipeScreen() {
   const colorScheme = useColorScheme();
@@ -42,7 +50,10 @@ export default function PickRecipeScreen() {
   const display = segment === 'discover' ? discoverDisplay : personalDisplay;
   const [search, setSearch] = useState('');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
-  const [filters, setFilters] = useState<MealFilters>(DEFAULT_MEAL_FILTERS);
+  const [filters, setFilters] = useState<MealFilters>(() => ({
+    ...DEFAULT_MEAL_FILTERS,
+    categories: defaultCategoriesFor(mealType),
+  }));
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
   const publicMeals = useMealCollection(fetchMeals);
