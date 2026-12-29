@@ -61,8 +61,11 @@ export async function apiFetch(input: string, init?: RequestInit, timeoutMs?: nu
   const timeout = isOffline() ? FAST_TIMEOUT_MS : (timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
     const res = await fetchWithTimeout(input, init, timeout);
-    // 502/503/504 : passerelle Render pendant le réveil ou une panne -> on considère le serveur hors-ligne.
-    if (res.status === 502 || res.status === 503 || res.status === 504) {
+    // Pendant son réveil ou une panne, Render/Cloudflare répondent par une page HTML (ou 502/503/504/52x),
+    // jamais par du JSON : notre API ne renvoie que du JSON, donc c'est « serveur indisponible ».
+    const contentType = res.headers.get('content-type') ?? '';
+    const gatewayError = res.status === 502 || res.status === 503 || res.status === 504 || (res.status >= 520 && res.status <= 526);
+    if (gatewayError || contentType.includes('text/html')) {
       markOffline();
       throw new OfflineError();
     }
