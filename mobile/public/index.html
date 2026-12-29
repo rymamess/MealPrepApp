@@ -2,6 +2,9 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
+    <!-- N'exécute que les scripts du site : limite l'effet d'un code injecté (le jeton est dans le stockage du navigateur). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https: http://localhost:*; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
     <title>MealPrep</title>
     <link rel="manifest" href="/manifest.json" />
@@ -41,9 +44,6 @@
   <body>
     <noscript>Active JavaScript pour utiliser MealPrep.</noscript>
     <div id="root"></div>
-    <script>
-      // Pas de cache avec le serveur de développement Expo (port 8081).
-      if ('serviceWorker' in navigator && location.port !== '8081') navigator.serviceWorker.register('/sw.js');
-    </script>
+    <script src="/register-sw.js"></script>
   </body>
 </html>
