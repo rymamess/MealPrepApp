@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { authLimiter } from "../middleware/rateLimit.js";
 
 const router = express.Router();
 
@@ -18,7 +19,7 @@ function publicUser(user) {
   return { id: user._id, email: user.email, name: user.name };
 }
 
-router.post("/register", async (req, res) => {
+router.post("/register", authLimiter, async (req, res) => {
   try {
     const { email, password, name } = req.body;
 
@@ -44,7 +45,7 @@ router.post("/register", async (req, res) => {
   }
 });
 
-router.post("/login", async (req, res) => {
+router.post("/login", authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -75,7 +76,7 @@ router.get("/me", requireAuth, async (req, res) => {
   }
 });
 
-router.post("/change-password", requireAuth, async (req, res) => {
+router.post("/change-password", authLimiter, requireAuth, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
