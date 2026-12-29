@@ -10,6 +10,7 @@ import mealPlanRouter from "./routes/mealPlan.js";
 import shoppingListItemsRouter from "./routes/shoppingListItems.js";
 import userMealsRouter from "./routes/userMeals.js";
 import preferencesRouter from "./routes/preferences.js";
+import notificationsRouter from "./routes/notifications.js";
 
 dotenv.config();
 
@@ -51,6 +52,7 @@ app.use("/mealPlan", mealPlanRouter);
 app.use("/shoppingListItems", shoppingListItemsRouter);
 app.use("/userMeals", userMealsRouter);
 app.use("/preferences", preferencesRouter);
+app.use("/notifications", notificationsRouter);
 
 const PORT = process.env.PORT || 5000;
 

@@ -53,7 +53,7 @@ export const fetchIngredientPreferences = (): Promise<IngredientPreference[]> =>
 
 export const setIngredientPreference = (
   ingredientName: string,
-  patch: { store?: string | null; category?: string | null; mode?: IngredientMode | null }
+  patch: { store?: string | null; category?: string | null; mode?: IngredientMode | null; neverFrozen?: boolean }
 ): Promise<IngredientPreference | { deleted: true }> =>
   request(`/ingredients/${encodeURIComponent(ingredientName)}`, {
     method: "PUT",

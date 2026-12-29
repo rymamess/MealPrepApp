@@ -32,3 +32,19 @@ MealPrepApp/
 │   └─ assets/            # Images, icônes
 │
 └─ README.md
+
+## Rappels (notifications push)
+
+Rappels de décongélation (la veille) et de courses, sur la version web installée (PWA).
+Réglages dans l'onglet Profil.
+
+Configuration du serveur (variables d'environnement Render de l'API) :
+
+| Variable | Rôle |
+|---|---|
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Clés d'envoi, générées une fois avec `npx web-push generate-vapid-keys` |
+| `CRON_SECRET` | Mot de passe du planificateur |
+
+Planificateur (par ex. cron-job.org), toutes les 15 minutes :
+`GET https://mealprepapp-hbww.onrender.com/notifications/run`
+avec l'en-tête `Authorization: Bearer <CRON_SECRET>`.

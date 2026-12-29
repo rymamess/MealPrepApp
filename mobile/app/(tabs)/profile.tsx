@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { ReminderSettingsCard } from '@/components/ReminderSettingsCard';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
@@ -29,7 +30,8 @@ export default function ProfileScreen() {
   };
 
   return (
-    <ThemedView safeTop style={styles.container}>
+    <ThemedView safeTop style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.container}>
       <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <Text style={[styles.label, { color: `${theme.text}99` }]}>Connecté en tant que</Text>
         <Text style={[styles.email, { color: theme.text }]}>{user?.email}</Text>
@@ -106,6 +108,8 @@ export default function ProfileScreen() {
         </Text>
       </View>
 
+      <ReminderSettingsCard />
+
       <Pressable
         style={[styles.preferencesButton, { borderColor: theme.border }]}
         onPress={() => router.push('/preferences')}
@@ -127,6 +131,7 @@ export default function ProfileScreen() {
       >
         <Text style={styles.logoutLabel}>{loggingOut ? 'Déconnexion…' : 'Se déconnecter'}</Text>
       </Pressable>
+      </ScrollView>
     </ThemedView>
   );
 }
@@ -144,8 +149,8 @@ const styles = StyleSheet.create({
   stepperSymbol: { fontSize: 24, fontWeight: '600' },
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   presetChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  screen: { flex: 1 },
   container: {
-    flex: 1,
     padding: 24,
     gap: 20,
   },

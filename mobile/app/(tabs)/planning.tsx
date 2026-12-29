@@ -25,6 +25,14 @@ const MEAL_TYPES: { value: MealType; label: string }[] = [
   { value: 'Dessert', label: 'Dessert' },
 ];
 
+const hasFrozenItems = (entry: MealPlanEntry) => {
+  const recipe = entry.itemId;
+  if (!recipe || typeof recipe !== 'object') return false;
+  return [...(recipe.ingredients ?? []), ...(recipe.spices ?? [])].some(
+    (i) => i.category === 'Meat' || i.category === 'Seafood'
+  );
+};
+
 export default function PlanningScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
@@ -164,6 +172,22 @@ export default function PlanningScreen() {
     }
   };
 
+  const toggleFresh = async (entry: MealPlanEntry) => {
+    try {
+      await updateMealPlanEntry(entry._id, { fresh: !entry.fresh });
+      refresh();
+    } catch (err) {
+      Alert.alert(
+        'Erreur',
+        isNetworkError(err)
+          ? 'Pas de connexion : impossible de modifier ce repas pour le moment.'
+          : err instanceof Error
+            ? err.message
+            : 'Impossible de modifier ce repas'
+      );
+    }
+  };
+
   const openEntryMenu = (entry: MealPlanEntry) => {
     const recipe = entry.itemId;
     const name = recipe && typeof recipe === 'object' ? recipe.name : 'Recette supprimée';
@@ -174,6 +198,14 @@ export default function PlanningScreen() {
         onPress: () => handleMoveToNext(entry),
       },
       { text: 'Modifier', onPress: () => handleEdit(entry) },
+      ...(entry.plannedDay && hasFrozenItems(entry)
+        ? [
+            {
+              text: entry.fresh ? 'Finalement congelé : me rappeler' : 'Frais cette fois : pas de rappel',
+              onPress: () => toggleFresh(entry),
+            },
+          ]
+        : []),
       { text: 'Retirer', style: 'destructive', onPress: () => handleRemove(entry) },
       { text: 'Annuler', style: 'cancel' },
     ]);
@@ -269,6 +301,7 @@ export default function PlanningScreen() {
                           <Text style={[styles.entryMeta, { color: `${theme.text}88` }]}>
                             {entry.servings} portion{entry.servings > 1 ? 's' : ''}
                             {entry.plannedDay ? ` · ${formatDayLabel(parseISODate(entry.plannedDay))} ${parseISODate(entry.plannedDay).getDate()}` : ''}
+                            {entry.fresh ? ' · frais' : ''}
                           </Text>
                         </Pressable>
                         <View style={styles.entryActions}>

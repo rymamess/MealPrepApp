@@ -2,12 +2,8 @@ import express from "express";
 import MealPlanEntry from "../models/MealPlanEntry.js";
 import Meal from "../models/Meal.js";
 import UserMeal from "../models/UserMeal.js";
-import ManualShoppingItem from "../models/ManualShoppingItem.js";
-import UserIngredientPreference from "../models/UserIngredientPreference.js";
-import UserCategoryStore from "../models/UserCategoryStore.js";
-import ShoppingListItemOverride from "../models/ShoppingListItemOverride.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { computeShoppingList, applyUserPreferences } from "../utils/shoppingList.js";
+import { loadShoppingList } from "../utils/shoppingListData.js";
 import { parseISODateUTC, parseQueryRange, overlapFilter, daysBetween, shiftDays } from "../utils/dateRange.js";
 
 const router = express.Router();
@@ -39,21 +35,7 @@ router.get("/shopping-list", async (req, res) => {
     const range = parseQueryRange(req, res);
     if (!range) return;
 
-    const filter = overlapFilter(req.userId, range.startDate, range.endDate);
-    const [entries, manualItems, ingredientPrefDocs, categoryStoreDocs, itemOverrideDocs] = await Promise.all([
-      MealPlanEntry.find(filter).populate("itemId"),
-      ManualShoppingItem.find(filter),
-      UserIngredientPreference.find({ userId: req.userId }),
-      UserCategoryStore.find({ userId: req.userId }),
-      ShoppingListItemOverride.find({ userId: req.userId, periodStart: range.startDate, periodEnd: range.endDate }),
-    ]);
-
-    const ingredientPrefs = new Map(ingredientPrefDocs.map((p) => [p.ingredientNameLower, p]));
-    const categoryStores = new Map(categoryStoreDocs.map((c) => [c.category, c.store]));
-    const itemOverrides = new Map(itemOverrideDocs.map((o) => [o.itemKey, o]));
-
-    const items = computeShoppingList(entries, manualItems);
-    res.json(applyUserPreferences(items, { ingredientPrefs, categoryStores, itemOverrides }));
+    res.json(await loadShoppingList(req.userId, range.startDate, range.endDate));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -183,6 +165,8 @@ router.put("/:id", async (req, res) => {
       if (!endDate) return res.status(400).json({ error: "Invalid periodEnd" });
       updates.periodEnd = endDate;
     }
+
+    if (req.body.fresh !== undefined) updates.fresh = Boolean(req.body.fresh);
 
     if (req.body.plannedDay !== undefined) {
       updates.plannedDay = req.body.plannedDay ? parseISODateUTC(req.body.plannedDay, "start") : null;

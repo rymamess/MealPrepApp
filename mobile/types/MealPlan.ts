@@ -15,6 +15,7 @@ export type MealPlanEntry = {
   itemType: PlannableItemType;
   itemId: Meal | UserMeal; // populated by the server
   servings: number;
+  fresh?: boolean; // « frais cette fois » : pas de rappel de décongélation
   createdAt: string;
 };
 

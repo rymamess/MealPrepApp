@@ -28,6 +28,8 @@ export type IngredientPreference = {
   category: string | null;
   // null/absent = pas de réglage (défaut). 'never' = jamais dans la liste, 'pantry' = en réserve.
   mode?: IngredientMode | null;
+  // Viande ou poisson qui ne passe pas par le congélateur.
+  neverFrozen?: boolean;
   // Exclusion par défaut (ex. eau), pas encore un réglage enregistré.
   isDefault?: boolean;
 };

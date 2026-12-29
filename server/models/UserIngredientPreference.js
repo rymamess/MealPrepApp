@@ -16,6 +16,8 @@ const UserIngredientPreferenceSchema = new mongoose.Schema({
   // - 'normal' : explicitement normal (utile pour annuler un défaut comme « eau ») ;
   // - null     : pas de réglage -> défaut (voir DEFAULT_NEVER_NAMES).
   mode: { type: String, enum: ["normal", "pantry", "never"], default: null },
+  // Viande ou poisson qui ne passe pas par le congélateur : pas de rappel de décongélation.
+  neverFrozen: { type: Boolean, default: false },
 });
 
 UserIngredientPreferenceSchema.pre("validate", function setLowerName(next) {

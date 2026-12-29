@@ -152,14 +152,17 @@ router.put("/ingredients/:name", async (req, res) => {
     // « normal » n'a de sens que pour annuler un défaut (eau) ; sinon c'est l'absence de réglage.
     if (nextMode === "normal" && !DEFAULT_NEVER_NAMES.includes(ingredientNameLower)) nextMode = null;
 
-    if (!nextStore && !nextCategory && !nextMode) {
+    const nextNeverFrozen =
+      req.body.neverFrozen !== undefined ? Boolean(req.body.neverFrozen) : existing?.neverFrozen ?? false;
+
+    if (!nextStore && !nextCategory && !nextMode && !nextNeverFrozen) {
       if (existing) await existing.deleteOne();
       return res.json({ deleted: true });
     }
 
     const updated = await UserIngredientPreference.findOneAndUpdate(
       { userId: req.userId, ingredientNameLower },
-      { $set: { ingredientName, store: nextStore, category: nextCategory, mode: nextMode } },
+      { $set: { ingredientName, store: nextStore, category: nextCategory, mode: nextMode, neverFrozen: nextNeverFrozen } },
       { new: true, upsert: true, runValidators: true }
     );
     res.json(updated);

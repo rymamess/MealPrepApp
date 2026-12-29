@@ -50,6 +50,11 @@ const MODE_OPTIONS: { label: string; value: IngredientMode }[] = [
   { label: 'Jamais dans la liste', value: 'never' },
 ];
 
+const FREEZER_OPTIONS = [
+  { label: 'Congelé si viande ou poisson', value: 'default' },
+  { label: 'Jamais congelé (pas de rappel)', value: 'never' },
+];
+
 export default function PreferencesScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
@@ -567,6 +572,7 @@ function IngredientOverridesSection({
   const [pendingCategory, setPendingCategory] = useState(NO_STORE);
   const [pendingStore, setPendingStore] = useState(NO_STORE);
   const [pendingMode, setPendingMode] = useState<IngredientMode>('normal');
+  const [pendingFreezer, setPendingFreezer] = useState('default');
   const [confirming, setConfirming] = useState(false);
   const [pendingRowId, setPendingRowId] = useState<string | null>(null);
 
@@ -584,12 +590,13 @@ function IngredientOverridesSection({
     setPendingCategory(NO_STORE);
     setPendingStore(NO_STORE);
     setPendingMode('normal');
+    setPendingFreezer('default');
   };
 
   const handleConfirmPending = async () => {
     if (!pendingName) return;
-    if (pendingCategory === NO_STORE && pendingStore === NO_STORE && pendingMode === 'normal') {
-      Alert.alert('Erreur', 'Choisis au moins une catégorie, un magasin ou un statut.');
+    if (pendingCategory === NO_STORE && pendingStore === NO_STORE && pendingMode === 'normal' && pendingFreezer === 'default') {
+      Alert.alert('Erreur', 'Choisis au moins une catégorie, un magasin, un statut ou « jamais congelé ».');
       return;
     }
     setConfirming(true);
@@ -598,6 +605,7 @@ function IngredientOverridesSection({
         category: pendingCategory === NO_STORE ? null : pendingCategory,
         store: pendingStore === NO_STORE ? null : pendingStore,
         mode: pendingMode,
+        neverFrozen: pendingFreezer === 'never',
       });
       setPendingName(null);
       onChanged();
@@ -644,6 +652,18 @@ function IngredientOverridesSection({
     }
   };
 
+  const handleChangeFreezer = async (pref: IngredientPreference, value: string) => {
+    setPendingRowId(pref._id);
+    try {
+      await setIngredientPreference(pref.ingredientName, { neverFrozen: value === 'never' });
+      onChanged();
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de mettre à jour la congélation');
+    } finally {
+      setPendingRowId(null);
+    }
+  };
+
   const handleDelete = (pref: IngredientPreference) => {
     Alert.alert('Retirer cet override', `Retirer les préférences pour "${pref.ingredientName}" ?`, [
       { text: 'Annuler', style: 'cancel' },
@@ -663,7 +683,7 @@ function IngredientOverridesSection({
   };
 
   return (
-    <Section theme={theme} title="Cas particuliers par ingrédient" description="Catégorie, magasin et statut (en réserve, jamais dans la liste) d'un ingrédient précis.">
+    <Section theme={theme} title="Cas particuliers par ingrédient" description="Catégorie, magasin, statut (en réserve, jamais dans la liste) et congélation d'un ingrédient précis.">
       {prefs.length === 0 ? (
         <Text style={[styles.emptyText, { color: `${theme.text}88` }]}>Aucun cas particulier pour l'instant.</Text>
       ) : (
@@ -683,6 +703,15 @@ function IngredientOverridesSection({
                 value={pref.mode ?? 'normal'}
                 options={MODE_OPTIONS}
                 onChange={(v) => handleChangeMode(pref, v as IngredientMode)}
+                disabled={pendingRowId === pref._id}
+              />
+            </View>
+            <View style={styles.overrideField}>
+              <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Congélateur</Text>
+              <SelectField
+                value={pref.neverFrozen ? 'never' : 'default'}
+                options={FREEZER_OPTIONS}
+                onChange={(v) => handleChangeFreezer(pref, v)}
                 disabled={pendingRowId === pref._id}
               />
             </View>
@@ -713,6 +742,10 @@ function IngredientOverridesSection({
       {pendingName ? (
         <View style={[styles.overrideCard, { borderColor: theme.tint }]}>
           <Text style={[styles.rowLabel, { color: theme.text }]}>{pendingName}</Text>
+          <View style={styles.overrideField}>
+            <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Congélateur</Text>
+            <SelectField value={pendingFreezer} options={FREEZER_OPTIONS} onChange={setPendingFreezer} />
+          </View>
           <View style={styles.overrideFields}>
             <View style={styles.overrideField}>
               <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Catégorie</Text>
