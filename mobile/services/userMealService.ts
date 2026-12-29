@@ -31,7 +31,6 @@ export const createUserMeal = async (mealData: Partial<UserMeal>): Promise<UserM
   const res = await apiFetch(`${API_BASE_URL}/userMeals`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    credentials: "include",
     body: JSON.stringify(mealData),
   }, LONG_TIMEOUT_MS);
   if (!res.ok) throw new Error("Impossible de créer la recette");
@@ -43,7 +42,6 @@ export const updateUserMeal = async (id: string, mealData: Partial<UserMeal>): P
   const res = await apiFetch(`${API_BASE_URL}/userMeals/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    credentials: "include",
     body: JSON.stringify(mealData),
   }, LONG_TIMEOUT_MS);
   if (!res.ok) throw new Error("Impossible de mettre à jour la recette");
@@ -55,7 +53,6 @@ export const deleteUserMeal = async (id: string): Promise<{ message: string }> =
   const res = await apiFetch(`${API_BASE_URL}/userMeals/${id}`, {
     method: "DELETE",
     headers: await authHeaders(),
-    credentials: "include",
   });
   if (!res.ok) throw new Error("Impossible de supprimer la recette");
   return res.json();

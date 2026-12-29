@@ -1,0 +1,20 @@
+# Version web installable (PWA), hébergée gratuitement. L'API existante est configurée à part sur Render.
+# L'adresse de l'API vient de mobile/.env (EXPO_PUBLIC_API_BASE_URL).
+services:
+  - type: web
+    name: mealprep-web
+    runtime: static
+    rootDir: mobile
+    buildCommand: npm ci && npm run build:web
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+    headers:
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

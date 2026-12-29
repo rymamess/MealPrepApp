@@ -1,5 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { Alert } from 'react-native';
+import {  } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { MealDetailContent } from '@/components/MealDetailContent';

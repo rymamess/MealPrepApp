@@ -1,6 +1,8 @@
 import { matchesSearch, normalizeSearch } from '@/utils/search';
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/Header/useHeaderHeight';
 import { MaterialCommunityIcons } from '@expo/vector-icons';

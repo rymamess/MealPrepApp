@@ -1,6 +1,8 @@
 import { matchesSearch, normalizeSearch } from '@/utils/search';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { SearchInput } from '@/components/SearchInput';

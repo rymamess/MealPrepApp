@@ -1,5 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
@@ -280,6 +282,8 @@ export default function ShoppingListScreen() {
     try {
       await Share.share({ message });
     } catch (err) {
+      // Version web : fermer la fenêtre de partage sans rien envoyer n'est pas une erreur.
+      if (err instanceof Error && err.name === 'AbortError') return;
       Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de partager la liste');
     }
   };

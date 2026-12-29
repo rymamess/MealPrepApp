@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
+import { AlertHost } from '@/components/AlertHost';
 import { AppLoadingScreen } from '@/components/AppLoadingScreen';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -59,6 +60,7 @@ function AppShell() {
       <OfflineBanner />
       <SafeAreaInsetsContext.Provider value={isOffline ? { ...insets, top: 0 } : insets}>
         <RootNavigator />
+      <AlertHost />
       </SafeAreaInsetsContext.Provider>
       <StatusBar style={isOffline ? 'dark' : colorScheme === 'dark' ? 'light' : 'dark'} />
     </View>

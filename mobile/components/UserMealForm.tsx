@@ -3,7 +3,6 @@ import { celsiusToDisplay, displayToCelsius } from '@/utils/temperature';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Image,
   ScrollView,
   StyleProp,
@@ -14,6 +13,8 @@ import {
   ViewStyle,
   Pressable,
 } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';

@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { Alert } from "react-native";
+import {  } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { useRouter } from "expo-router";
 import { UserMealForm } from "@/components/UserMealForm";
 import { createUserMeal } from "@/services/userMealService";
