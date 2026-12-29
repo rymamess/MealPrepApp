@@ -27,26 +27,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       const stored = await getToken();
-      if (stored) {
-        try {
-          const { user: me } = await fetchMe(stored);
-          setTokenState(stored);
-          setUser(me);
-          writeJson(USER_CACHE_KEY, me);
-        } catch (err) {
-          if (isNetworkError(err)) {
-            // Hors-ligne (ou serveur en veille) : on ne déconnecte pas, la session est
-            // revalidée par le serveur au prochain appel qui aboutit.
-            setTokenState(stored);
-            setUser(await readJson<AuthUser>(USER_CACHE_KEY));
-          } else {
-            // Token expiré ou invalide : on nettoie et on repart déconnecté.
-            await clearToken();
-            await removeKey(USER_CACHE_KEY);
-          }
-        }
+      if (!stored) {
+        setLoading(false);
+        return;
       }
+
+      // Démarrage instantané : on entre dans l'app avec la session enregistrée, sans attendre le
+      // serveur (qui peut être en veille ou en panne). Elle est validée en arrière-plan.
+      setTokenState(stored);
+      setUser(await readJson<AuthUser>(USER_CACHE_KEY));
       setLoading(false);
+
+      try {
+        const { user: me } = await fetchMe(stored);
+        setUser(me);
+        writeJson(USER_CACHE_KEY, me);
+      } catch (err) {
+        // Hors-ligne ou serveur en veille : on reste connecté (la bannière globale prend le relais).
+        if (isNetworkError(err)) return;
+        // Jeton expiré ou invalide : déconnexion.
+        await clearToken();
+        await removeKey(USER_CACHE_KEY);
+        await clearShoppingListOffline();
+        setTokenState(null);
+        setUser(null);
+      }
     })();
   }, []);
 

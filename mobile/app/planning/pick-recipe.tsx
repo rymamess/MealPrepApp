@@ -15,6 +15,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
 import { useMealDisplayMode } from '@/hooks/useMealDisplayMode';
+import { PUBLIC_MEALS_CACHE, USER_MEALS_CACHE } from '@/services/collectionCache';
 import { fetchMeals, toggleFavoriteMeal } from '@/services/mealService';
 import { getUserMeals } from '@/services/userMealService';
 import { Meal, MealCategory } from '@/types/Meal';
@@ -56,8 +57,8 @@ export default function PickRecipeScreen() {
   }));
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
-  const publicMeals = useMealCollection(fetchMeals);
-  const personalMeals = useMealCollection(getUserMeals);
+  const publicMeals = useMealCollection(fetchMeals, PUBLIC_MEALS_CACHE);
+  const personalMeals = useMealCollection(getUserMeals, USER_MEALS_CACHE);
 
   const activeCollection = segment === 'discover' ? publicMeals : personalMeals;
   const contrastColor = getContrastTextColor(theme.tint);

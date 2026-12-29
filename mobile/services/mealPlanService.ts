@@ -1,9 +1,9 @@
 import { API_BASE_URL } from "@/constants/config";
-import { authHeaders, fetchWithTimeout } from "@/services/apiClient";
+import { apiFetch, authHeaders } from "@/services/apiClient";
 import { MealPlanEntry, MealType, PlannableItemType, ShoppingListItem } from "@/types/MealPlan";
 
 export const fetchMealPlan = async (start: string, end: string): Promise<MealPlanEntry[]> => {
-  const res = await fetch(`${API_BASE_URL}/mealPlan?start=${start}&end=${end}`, {
+  const res = await apiFetch(`${API_BASE_URL}/mealPlan?start=${start}&end=${end}`, {
     headers: await authHeaders(),
   });
   if (!res.ok) throw new Error("Erreur lors de la récupération du planning");
@@ -11,7 +11,7 @@ export const fetchMealPlan = async (start: string, end: string): Promise<MealPla
 };
 
 export const fetchShoppingList = async (start: string, end: string): Promise<ShoppingListItem[]> => {
-  const res = await fetchWithTimeout(`${API_BASE_URL}/mealPlan/shopping-list?start=${start}&end=${end}`, {
+  const res = await apiFetch(`${API_BASE_URL}/mealPlan/shopping-list?start=${start}&end=${end}`, {
     headers: await authHeaders(),
   });
   if (!res.ok) throw new Error("Erreur lors de la récupération de la liste de courses");
@@ -29,7 +29,7 @@ export type MealPlanEntryInput = {
 };
 
 export const createMealPlanEntry = async (entry: MealPlanEntryInput): Promise<MealPlanEntry> => {
-  const res = await fetch(`${API_BASE_URL}/mealPlan`, {
+  const res = await apiFetch(`${API_BASE_URL}/mealPlan`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify(entry),
@@ -42,7 +42,7 @@ export const updateMealPlanEntry = async (
   id: string,
   patch: Partial<Omit<MealPlanEntryInput, "itemType" | "itemId">>
 ): Promise<MealPlanEntry> => {
-  const res = await fetch(`${API_BASE_URL}/mealPlan/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/mealPlan/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify(patch),
@@ -52,7 +52,7 @@ export const updateMealPlanEntry = async (
 };
 
 export const deleteMealPlanEntry = async (id: string): Promise<{ message: string }> => {
-  const res = await fetch(`${API_BASE_URL}/mealPlan/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/mealPlan/${id}`, {
     method: "DELETE",
     headers: await authHeaders(),
   });
@@ -66,7 +66,7 @@ export const duplicateMealPlan = async (
   sourceEnd: string,
   targetStart: string
 ): Promise<{ created: number; skipped: number }> => {
-  const res = await fetch(`${API_BASE_URL}/mealPlan/duplicate`, {
+  const res = await apiFetch(`${API_BASE_URL}/mealPlan/duplicate`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ sourceStart, sourceEnd, targetStart }),
@@ -80,7 +80,7 @@ export const duplicateMealPlan = async (
 
 // Vide une période : supprime tous les repas affichés pour cette plage.
 export const resetMealPlanPeriod = async (start: string, end: string): Promise<{ deleted: number }> => {
-  const res = await fetch(`${API_BASE_URL}/mealPlan/period?start=${start}&end=${end}`, {
+  const res = await apiFetch(`${API_BASE_URL}/mealPlan/period?start=${start}&end=${end}`, {
     method: "DELETE",
     headers: await authHeaders(),
   });

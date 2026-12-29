@@ -1,5 +1,6 @@
 import { Dispatch, SetStateAction, useCallback, useEffect, useState } from 'react';
 
+import { useOnReconnect } from '@/contexts/ConnectivityContext';
 import { isNetworkError } from '@/services/apiClient';
 import { COLLECTION_CACHE_PREFIX, readJson, writeJson } from '@/services/offlineStorage';
 
@@ -21,12 +22,14 @@ type Options = {
   // par jeu de paramètres, ex. par période) et réaffichée sans réseau. Les listes lourdes
   // (recettes avec photos) ne doivent pas l'utiliser.
   cacheKey?: string;
+  // Champs retirés avant d'écrire dans le cache (ex. 'photo' : base64 très lourd). Hors-ligne, ils sont absents.
+  stripFields?: string[];
 };
 
 type CachedCollection<T> = { data: T[]; savedAt: string };
 
 export function useMealCollection<T>(fetcher: () => Promise<T[]>, options: Options = {}): MealCollectionState<T> {
-  const { cacheKey } = options;
+  const { cacheKey, stripFields } = options;
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -55,7 +58,16 @@ export function useMealCollection<T>(fetcher: () => Promise<T[]>, options: Optio
         setData(result);
         setError(null);
         setOfflineSavedAt(null);
-        if (storageKey) writeJson(storageKey, { data: result, savedAt: new Date().toISOString() });
+        if (storageKey) {
+          const toStore = stripFields?.length
+            ? result.map((item) => {
+                const copy = { ...(item as Record<string, unknown>) };
+                for (const field of stripFields) delete copy[field];
+                return copy as T;
+              })
+            : result;
+          writeJson(storageKey, { data: toStore, savedAt: new Date().toISOString() });
+        }
       } catch (err) {
         const cached = storageKey && isNetworkError(err) ? await readJson<CachedCollection<T>>(storageKey) : null;
         if (cached) {
@@ -79,7 +91,7 @@ export function useMealCollection<T>(fetcher: () => Promise<T[]>, options: Optio
         }
       }
     },
-    [fetcher, cacheKey]
+    [fetcher, cacheKey, stripFields]
   );
 
   useEffect(() => {
@@ -93,6 +105,9 @@ export function useMealCollection<T>(fetcher: () => Promise<T[]>, options: Optio
   const retry = useCallback(async () => {
     await load(false);
   }, [load]);
+
+  // Retour en ligne : rafraîchir sans écran de chargement.
+  useOnReconnect(refresh);
 
   return { data, loading, refreshing, error, refresh, retry, setData, offlineSavedAt };
 }

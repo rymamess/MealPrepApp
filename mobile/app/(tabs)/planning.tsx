@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
-import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
-import { OfflineBanner } from '@/components/OfflineBanner';
 import { PeriodPicker } from '@/components/PeriodPicker';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
+import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { usePlanningPeriod } from '@/contexts/PlanningPeriodContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
@@ -27,30 +27,19 @@ export default function PlanningScreen() {
   const colorScheme = useColorScheme();
   const theme = Colors[colorScheme ?? 'light'];
   const router = useRouter();
+  const { isOffline } = useConnectivity();
   const { periodStart, periodEnd, setPeriodStart, setPeriodEnd } = usePlanningPeriod();
 
   const fetcher = useCallback(() => fetchMealPlan(periodStart, periodEnd), [periodStart, periodEnd]);
-  const { data, loading, error, refresh, retry, offlineSavedAt } = useMealCollection<MealPlanEntry>(fetcher, {
+  const { data, loading, error, refresh, retry } = useMealCollection<MealPlanEntry>(fetcher, {
     cacheKey: `planning:${periodStart}|${periodEnd}`,
   });
 
   useFocusEffect(
     useCallback(() => {
       refresh();
-      const sub = AppState.addEventListener('change', (state) => {
-        if (state === 'active') refresh();
-      });
-      return () => sub.remove();
     }, [refresh])
   );
-
-  // Hors-ligne : réessaie toute seule toutes les 20 s.
-  const isOffline = offlineSavedAt !== null;
-  useEffect(() => {
-    if (!isOffline) return;
-    const timer = setInterval(refresh, 20000);
-    return () => clearInterval(timer);
-  }, [isOffline, refresh]);
 
   const groupedByMealType = useMemo(() => {
     const groups = new Map<MealType, MealPlanEntry[]>();
@@ -216,8 +205,6 @@ export default function PlanningScreen() {
         onChangeEnd={setPeriodEnd}
       />
 
-      <OfflineBanner savedAt={offlineSavedAt} onRetry={refresh} />
-
       {loading ? (
         <ActivityIndicator size="large" color={theme.tint} style={styles.feedback} />
       ) : error ? (
@@ -229,7 +216,7 @@ export default function PlanningScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.groups}>
-          {data.length > 0 && !offlineSavedAt ? (
+          {data.length > 0 && !isOffline ? (
             <View style={styles.periodActions}>
               <Pressable onPress={handleReset} hitSlop={8} style={styles.periodAction}>
                 <MaterialCommunityIcons name="delete-sweep-outline" size={18} color="#d64545" />

@@ -14,6 +14,7 @@ import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
 import { useMealDisplayMode } from '@/hooks/useMealDisplayMode';
+import { PUBLIC_MEALS_CACHE, USER_MEALS_CACHE } from '@/services/collectionCache';
 import { fetchMeals, toggleFavoriteMeal } from '@/services/mealService';
 import { deleteUserMeal, getUserMeals } from '@/services/userMealService';
 import { Meal } from '@/types/Meal';
@@ -49,8 +50,8 @@ export default function HomeScreen() {
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [scrollToId, setScrollToId] = useState<string | undefined>();
 
-  const publicMeals = useMealCollection(fetchMeals);
-  const personalMeals = useMealCollection(getUserMeals);
+  const publicMeals = useMealCollection(fetchMeals, PUBLIC_MEALS_CACHE);
+  const personalMeals = useMealCollection(getUserMeals, USER_MEALS_CACHE);
 
   useFocusEffect(
     useCallback(() => {

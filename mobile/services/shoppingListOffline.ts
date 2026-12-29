@@ -27,6 +27,14 @@ const snapshotKey = (periodStart: string, periodEnd: string) => `${SNAPSHOT_PREF
 const checkKey = (c: Pick<PendingCheck, 'name' | 'periodStart' | 'periodEnd'>) =>
   `${c.periodStart}|${c.periodEnd}|${c.name.trim().toLowerCase()}`;
 
+// Prévient quand la file des cases cochées change (bannière hors-ligne : « N modifications à envoyer »).
+const pendingListeners = new Set<() => void>();
+export function onPendingChecksChanged(listener: () => void): () => void {
+  pendingListeners.add(listener);
+  return () => pendingListeners.delete(listener);
+}
+const emitPendingChanged = () => pendingListeners.forEach((l) => l());
+
 export const loadSnapshot = (periodStart: string, periodEnd: string) =>
   readJson<ShoppingSnapshot>(snapshotKey(periodStart, periodEnd));
 
@@ -51,6 +59,7 @@ export async function enqueueCheck(check: PendingCheck): Promise<void> {
   const key = checkKey(check);
   const next = [...queue.filter((c) => checkKey(c) !== key), check];
   await writeJson(QUEUE_KEY, next);
+  emitPendingChanged();
 }
 
 // Retire une entrée en attente (la case vient d'être synchronisée directement).
@@ -59,6 +68,7 @@ export async function dequeueCheck(check: Pick<PendingCheck, 'name' | 'periodSta
   const key = checkKey(check);
   if (!queue.some((c) => checkKey(c) === key)) return;
   await writeJson(QUEUE_KEY, queue.filter((c) => checkKey(c) !== key));
+  emitPendingChanged();
 }
 
 // Applique par-dessus une liste les cases cochées pas encore synchronisées.
@@ -119,8 +129,10 @@ export function flushPendingChecks(): Promise<number> {
       const stillSame = current.find((c) => checkKey(c) === checkKey(head));
       queue = current.filter((c) => !(checkKey(c) === checkKey(head) && stillSame?.checked === head.checked));
       await writeJson(QUEUE_KEY, queue);
+      emitPendingChanged();
     }
     if (queue.length === 0) await removeKey(QUEUE_KEY);
+    emitPendingChanged();
     return queue.length;
   })().finally(() => {
     flushing = null;
@@ -131,4 +143,5 @@ export function flushPendingChecks(): Promise<number> {
 // À appeler à la déconnexion (liste de courses, planning) : le cache appartient à l'utilisateur précédent.
 export async function clearShoppingListOffline(): Promise<void> {
   await Promise.all([removeByPrefix(SNAPSHOT_PREFIX), removeByPrefix(COLLECTION_CACHE_PREFIX), removeKey(QUEUE_KEY)]);
+  emitPendingChanged();
 }

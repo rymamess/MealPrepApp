@@ -1,5 +1,5 @@
 import { API_BASE_URL } from "@/constants/config";
-import { authHeaders, fetchWithTimeout } from "@/services/apiClient";
+import { apiFetch, authHeaders } from "@/services/apiClient";
 
 export type ManualShoppingItemInput = {
   name: string;
@@ -12,7 +12,7 @@ export type ManualShoppingItemInput = {
 };
 
 export const createManualShoppingItem = async (input: ManualShoppingItemInput): Promise<{ _id: string }> => {
-  const res = await fetch(`${API_BASE_URL}/shoppingListItems`, {
+  const res = await apiFetch(`${API_BASE_URL}/shoppingListItems`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify(input),
@@ -22,7 +22,7 @@ export const createManualShoppingItem = async (input: ManualShoppingItemInput): 
 };
 
 export const deleteManualShoppingItem = async (id: string): Promise<{ message: string }> => {
-  const res = await fetch(`${API_BASE_URL}/shoppingListItems/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/shoppingListItems/${id}`, {
     method: "DELETE",
     headers: await authHeaders(),
   });
@@ -38,7 +38,7 @@ export const setShoppingListItemStoreOverride = async (
   periodEnd: string,
   store: string | null
 ): Promise<{ store: string | null }> => {
-  const res = await fetch(`${API_BASE_URL}/shoppingListItems/store-override`, {
+  const res = await apiFetch(`${API_BASE_URL}/shoppingListItems/store-override`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ name, periodStart, periodEnd, store }),
@@ -56,7 +56,7 @@ export const setShoppingListItemChecked = async (
   periodEnd: string,
   checked: boolean
 ): Promise<{ checked: boolean }> => {
-  const res = await fetchWithTimeout(`${API_BASE_URL}/shoppingListItems/checked`, {
+  const res = await apiFetch(`${API_BASE_URL}/shoppingListItems/checked`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ name, periodStart, periodEnd, checked }),
@@ -74,7 +74,7 @@ export const setShoppingListItemQuantity = async (
   quantity: number | null,
   unit?: string
 ): Promise<void> => {
-  const res = await fetch(`${API_BASE_URL}/shoppingListItems/quantity`, {
+  const res = await apiFetch(`${API_BASE_URL}/shoppingListItems/quantity`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ name, periodStart, periodEnd, quantity, unit }),
@@ -84,7 +84,7 @@ export const setShoppingListItemQuantity = async (
 
 // 🔹 Modifie la quantité d'un article ajouté manuellement.
 export const updateManualShoppingItemQuantity = async (id: string, quantity: number): Promise<void> => {
-  const res = await fetch(`${API_BASE_URL}/shoppingListItems/${id}`, {
+  const res = await apiFetch(`${API_BASE_URL}/shoppingListItems/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ quantity }),
@@ -100,7 +100,7 @@ export const setShoppingListItemNeeded = async (
   periodEnd: string,
   needed: boolean
 ): Promise<{ needed: boolean }> => {
-  const res = await fetch(`${API_BASE_URL}/shoppingListItems/needed`, {
+  const res = await apiFetch(`${API_BASE_URL}/shoppingListItems/needed`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ name, periodStart, periodEnd, needed }),

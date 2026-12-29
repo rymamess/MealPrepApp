@@ -1,10 +1,13 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { View } from 'react-native';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
 import { AppLoadingScreen } from '@/components/AppLoadingScreen';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { ConnectivityProvider, useConnectivity } from '@/contexts/ConnectivityContext';
 import { PlanningPeriodProvider } from '@/contexts/PlanningPeriodContext';
 import { TemperatureUnitProvider } from '@/contexts/TemperatureUnitContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -43,6 +46,25 @@ function RootNavigator() {
   );
 }
 
+// Bannière hors-ligne en haut + navigateur dessous. Quand la bannière est visible, elle occupe la zone
+// de la barre d'état : on annule l'inset du haut pour tout le reste (écrans et en-têtes), sinon le
+// contenu serait décalé deux fois.
+function AppShell() {
+  const insets = useSafeAreaInsets();
+  const { isOffline } = useConnectivity();
+  const colorScheme = useColorScheme();
+
+  return (
+    <View style={{ flex: 1 }}>
+      <OfflineBanner />
+      <SafeAreaInsetsContext.Provider value={isOffline ? { ...insets, top: 0 } : insets}>
+        <RootNavigator />
+      </SafeAreaInsetsContext.Provider>
+      <StatusBar style={isOffline ? 'dark' : colorScheme === 'dark' ? 'light' : 'dark'} />
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
 
@@ -52,10 +74,11 @@ export default function RootLayout() {
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <PlanningPeriodProvider>
             <TemperatureUnitProvider>
-              <RootNavigator />
+              <ConnectivityProvider>
+                <AppShell />
+              </ConnectivityProvider>
             </TemperatureUnitProvider>
           </PlanningPeriodProvider>
-          <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
         </ThemeProvider>
       </AuthProvider>
     </SafeAreaProvider>

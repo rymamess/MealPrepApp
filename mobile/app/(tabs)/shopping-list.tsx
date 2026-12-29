@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
 import { IngredientPickerModal } from '@/components/IngredientPickerModal';
-import { OfflineBanner } from '@/components/OfflineBanner';
+import { useOnReconnect } from '@/contexts/ConnectivityContext';
 import { PeriodPicker } from '@/components/PeriodPicker';
 import { SelectField } from '@/components/SelectField';
 import { ThemedView } from '@/components/themed-view';
@@ -72,10 +72,6 @@ export default function ShoppingListScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('category');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // Mode hors-ligne : date de la dernière synchro des données affichées (null = en ligne) et
-  // nombre de cases cochées en attente d'envoi.
-  const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
-  const [pendingCount, setPendingCount] = useState(0);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pendingIngredient, setPendingIngredient] = useState<PendingIngredient | null>(null);
   const [pendingQuantity, setPendingQuantity] = useState('1');
@@ -125,8 +121,6 @@ export default function ShoppingListScreen() {
       setItems(merged);
       setUserCategories(categories);
       setStores(storeList);
-      setOfflineSavedAt(null);
-      setPendingCount(pending.length);
       saveSnapshot(periodStart, periodEnd, { items: merged, userCategories: categories, stores: storeList });
     } catch (err) {
       const snap = isNetworkError(err) ? await loadSnapshot(periodStart, periodEnd) : null;
@@ -135,8 +129,6 @@ export default function ShoppingListScreen() {
         setItems(applyPendingChecks(snap.items, pending, periodStart, periodEnd));
         setUserCategories(snap.userCategories);
         setStores(snap.stores);
-        setOfflineSavedAt(snap.savedAt);
-        setPendingCount(pending.length);
       } else if (!shownFromCache) {
         setError(
           isNetworkError(err)
@@ -154,20 +146,11 @@ export default function ShoppingListScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-      // Resynchronise au retour dans l'app ; tant qu'on est hors-ligne, réessaie toutes les 20 s.
-      const sub = AppState.addEventListener('change', (state) => {
-        if (state === 'active') load(true);
-      });
-      return () => sub.remove();
     }, [load])
   );
 
-  const isOffline = offlineSavedAt !== null;
-  useEffect(() => {
-    if (!isOffline) return;
-    const timer = setInterval(() => load(true), 20000);
-    return () => clearInterval(timer);
-  }, [isOffline, load]);
+  // Retour en ligne (bannière globale) : recharger la liste.
+  useOnReconnect(() => load(true));
 
   const allCategories = useMemo(
     () => [...INGREDIENT_CATEGORIES, ...userCategories.map((c) => c.name)],
@@ -239,8 +222,6 @@ export default function ShoppingListScreen() {
         // Pas de réseau : on garde la case cochée et on l'enverra dès que possible.
         await enqueueCheck(check);
         patchSnapshotChecked(periodStart, periodEnd, item.name, nextChecked);
-        setPendingCount((await getPendingChecks()).length);
-        setOfflineSavedAt((prev) => prev ?? new Date().toISOString());
         return;
       }
       setItems((prev) => prev.map((it) => (it.name.trim().toLowerCase() === lower ? { ...it, checked: !nextChecked } : it)));
@@ -475,8 +456,6 @@ export default function ShoppingListScreen() {
         onChangeStart={setPeriodStart}
         onChangeEnd={setPeriodEnd}
       />
-
-      <OfflineBanner savedAt={offlineSavedAt} pendingCount={pendingCount} onRetry={() => load(true)} />
 
       {loading ? (
         <ActivityIndicator size="large" color={theme.tint} style={styles.feedback} />

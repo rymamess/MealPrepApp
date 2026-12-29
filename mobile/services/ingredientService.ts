@@ -1,19 +1,31 @@
 import { API_BASE_URL } from "@/constants/config";
 import { IngredientCategory } from "@/constants/ingredientCategories";
-import { authHeaders } from "@/services/apiClient";
+import { apiFetch, authHeaders, isNetworkError } from "@/services/apiClient";
+import { readCache, writeCache } from "@/services/collectionCache";
 import { CatalogIngredient, CatalogItemType } from "@/types/Ingredient";
 
 export const fetchIngredients = async (): Promise<CatalogIngredient[]> => {
-  const res = await fetch(`${API_BASE_URL}/ingredients`, { headers: await authHeaders() });
-  if (!res.ok) throw new Error("Erreur lors de la récupération des ingrédients");
-  return res.json();
+  try {
+    const res = await apiFetch(`${API_BASE_URL}/ingredients`, { headers: await authHeaders() });
+    if (!res.ok) throw new Error("Erreur lors de la récupération des ingrédients");
+    const data: CatalogIngredient[] = await res.json();
+    writeCache("ingredients", data);
+    return data;
+  } catch (err) {
+    // Hors-ligne : dernier catalogue connu (pour consulter / choisir un ingrédient).
+    if (isNetworkError(err)) {
+      const cached = await readCache<CatalogIngredient[]>("ingredients");
+      if (cached) return cached;
+    }
+    throw err;
+  }
 };
 
 export const createIngredient = async (
   name: string,
   category: IngredientCategory
 ): Promise<CatalogIngredient> => {
-  const res = await fetch(`${API_BASE_URL}/ingredients`, {
+  const res = await apiFetch(`${API_BASE_URL}/ingredients`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ name, category }),
@@ -26,7 +38,7 @@ export const toggleFavoriteIngredient = async (
   itemType: CatalogItemType,
   itemId: string
 ): Promise<{ isFavorite: boolean }> => {
-  const res = await fetch(`${API_BASE_URL}/ingredients/favorites/toggle`, {
+  const res = await apiFetch(`${API_BASE_URL}/ingredients/favorites/toggle`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
     body: JSON.stringify({ itemType, itemId }),
