@@ -3,6 +3,7 @@ import { COLLECTION_CACHE_PREFIX, readJson, removeByPrefix, removeKey, writeJson
 import { setShoppingListItemChecked } from '@/services/shoppingListItemService';
 import { ShoppingListItem } from '@/types/MealPlan';
 import { Store, UserCategory } from '@/types/Preferences';
+import { applyCheckState, CheckState } from '@/utils/shoppingListChecks';
 
 // Cache local de la liste de courses + file d'attente des cases cochées faites hors-ligne.
 
@@ -21,6 +22,7 @@ export type PendingCheck = {
   periodStart: string;
   periodEnd: string;
   checked: boolean;
+  checkedSources?: string[];
 };
 
 const snapshotKey = (periodStart: string, periodEnd: string) => `${SNAPSHOT_PREFIX}${periodStart}|${periodEnd}`;
@@ -78,16 +80,9 @@ export function applyPendingChecks(
   periodStart: string,
   periodEnd: string
 ): ShoppingListItem[] {
-  const relevant = new Map(
-    pending
-      .filter((c) => c.periodStart === periodStart && c.periodEnd === periodEnd)
-      .map((c) => [c.name.trim().toLowerCase(), c.checked])
-  );
-  if (relevant.size === 0) return items;
-  return items.map((item) => {
-    const checked = relevant.get(item.name.trim().toLowerCase());
-    return checked === undefined ? item : { ...item, checked };
-  });
+  return pending
+    .filter((c) => c.periodStart === periodStart && c.periodEnd === periodEnd)
+    .reduce((list, c) => applyCheckState(list, c.name, c), items);
 }
 
 // Met à jour le snapshot local d'une période quand on coche une case, pour que l'état soit
@@ -96,15 +91,11 @@ export async function patchSnapshotChecked(
   periodStart: string,
   periodEnd: string,
   name: string,
-  checked: boolean
+  state: CheckState
 ): Promise<void> {
   const snap = await loadSnapshot(periodStart, periodEnd);
   if (!snap) return;
-  const lower = name.trim().toLowerCase();
-  await writeJson(snapshotKey(periodStart, periodEnd), {
-    ...snap,
-    items: snap.items.map((it) => (it.name.trim().toLowerCase() === lower ? { ...it, checked } : it)),
-  });
+  await writeJson(snapshotKey(periodStart, periodEnd), { ...snap, items: applyCheckState(snap.items, name, state) });
 }
 
 let flushing: Promise<number> | null = null;
@@ -119,7 +110,7 @@ export function flushPendingChecks(): Promise<number> {
     while (queue.length > 0) {
       const head = queue[0];
       try {
-        await setShoppingListItemChecked(head.name, head.periodStart, head.periodEnd, head.checked);
+        await setShoppingListItemChecked(head.name, head.periodStart, head.periodEnd, head.checked, head.checkedSources);
       } catch (err) {
         if (isNetworkError(err)) break;
       }
@@ -127,7 +118,7 @@ export function flushPendingChecks(): Promise<number> {
       // on ne retire l'entrée envoyée que si elle n'a pas été modifiée entre-temps.
       const current = await readQueue();
       const stillSame = current.find((c) => checkKey(c) === checkKey(head));
-      queue = current.filter((c) => !(checkKey(c) === checkKey(head) && stillSame?.checked === head.checked));
+      queue = current.filter((c) => !(checkKey(c) === checkKey(head) && JSON.stringify(stillSame) === JSON.stringify(head)));
       await writeJson(QUEUE_KEY, queue);
       emitPendingChanged();
     }

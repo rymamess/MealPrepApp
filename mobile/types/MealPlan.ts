@@ -19,6 +19,16 @@ export type MealPlanEntry = {
   createdAt: string;
 };
 
+// Part d'une ligne de courses pour un repas (ou pour l'ajout manuel quand `mealId` est nul).
+export type ShoppingListPart = {
+  mealId: string | null;
+  mealName: string | null;
+  quantity: number;
+  unit: string;
+  sources: string[];
+  checked: boolean;
+};
+
 export type ShoppingListItem = {
   // Présent quand une contribution manuelle existe dans la ligne ('manual' ou 'mixed') —
   // permet de la retirer (voir source ci-dessous).
@@ -38,6 +48,9 @@ export type ShoppingListItem = {
   store: string | null;
   // Coché, persisté côté serveur pour cette période (voir shoppingListItemService).
   checked: boolean;
+  // Cochage par repas (vue « Repas »). Absents d'une liste mise en cache par une ancienne version.
+  checkedSources?: string[];
+  parts?: ShoppingListPart[];
   // true quand la quantité a été saisie à la main (et non calculée depuis les recettes) ;
   // `autoQuantity` / `autoUnit` donnent alors la valeur calculée automatiquement.
   // Réglage de l'ingrédient (voir « Mes ingrédients ») : 'pantry' = toujours à la maison.

@@ -37,7 +37,8 @@ function getOrCreateGroup(groups, key, base) {
 function aggregate(items) {
   const groups = new Map();
 
-  for (const { name, quantity, unit, category, manualId } of items) {
+  for (const item of items) {
+    const { name, quantity, unit, category, manualId } = item;
     const key = name.trim().toLowerCase();
     const itemCategory = category || DEFAULT_CATEGORY;
     const isManual = Boolean(manualId);
@@ -60,40 +61,76 @@ function aggregate(items) {
       group.quantity += quantity;
     }
 
+    (group.contributions ??= []).push(item);
     group.hasRecipe = group.hasRecipe || !isManual;
     if (isManual) group.manualId = manualId;
   }
 
-  return [...groups.values()].map((g) => {
-    const source = g.manualId ? (g.hasRecipe ? 'mixed' : 'manual') : 'recipe';
-    const id = g.manualId;
+  return [...groups.values()].map((g) => ({ ...summarize(g), parts: splitByMeal(g.contributions) }));
+}
 
-    if (g.family === 'mass') {
-      return {
-        name: g.name,
-        quantity: g.grams >= 1000 ? +(g.grams / 1000).toFixed(2) : g.grams,
-        unit: g.grams >= 1000 ? 'kg' : 'g',
-        category: g.category,
-        source,
-        id,
-      };
-    }
-    if (g.family === 'volume') {
-      return {
-        name: g.name,
-        quantity: g.ml >= 1000 ? +(g.ml / 1000).toFixed(2) : g.ml,
-        unit: g.ml >= 1000 ? 'l' : 'ml',
-        category: g.category,
-        source,
-        id,
-      };
-    }
-    if (g.family === 'spoon') {
-      const { quantity, unit } = summarizeSpoons(g.tsp, g.units);
-      return { name: g.name, quantity, unit, category: g.category, source, id };
-    }
-    return { name: g.name, quantity: g.quantity, unit: g.unit, category: g.category, source, id };
+// Détail d'une ligne par repas (vue « Repas ») : une part par recette planifiée, plus une part
+// sans repas (`mealId: null`) pour l'ajout manuel. `sources` identifie ce qui peut être coché
+// séparément : les entrées du planning de cette recette, ou l'article manuel.
+function splitByMeal(contributions) {
+  const meals = new Map();
+  for (const item of contributions) {
+    const mealId = item.mealId ?? null;
+    if (!meals.has(mealId)) meals.set(mealId, []);
+    meals.get(mealId).push(item);
+  }
+
+  return [...meals.entries()].map(([mealId, list]) => {
+    const total = list.reduce((sum, i) => sum + toBase(i.quantity, i.unit), 0);
+    const units = new Set(list.map((i) => i.unit));
+    const [first] = list;
+    return {
+      mealId,
+      mealName: first.mealName ?? null,
+      ...sumQuantity(total, units, first.unit),
+      sources: [...new Set(list.map((i) => i.sourceId).filter(Boolean))],
+    };
   });
+}
+
+// Total (exprimé dans l'unité de base de la famille) présenté comme dans l'agrégation.
+function sumQuantity(total, units, unit) {
+  if (unit === 'au goût') return { quantity: 0, unit };
+  if (MASS_UNITS.includes(unit)) return normalizeQuantity(total, 'g');
+  if (VOLUME_UNITS.includes(unit)) return normalizeQuantity(total, 'ml');
+  if (SPOON_UNITS.includes(unit)) return summarizeSpoons(total, units);
+  return { quantity: total, unit };
+}
+
+function summarize(g) {
+  const source = g.manualId ? (g.hasRecipe ? 'mixed' : 'manual') : 'recipe';
+  const id = g.manualId;
+
+  if (g.family === 'mass') {
+    return {
+      name: g.name,
+      quantity: g.grams >= 1000 ? +(g.grams / 1000).toFixed(2) : g.grams,
+      unit: g.grams >= 1000 ? 'kg' : 'g',
+      category: g.category,
+      source,
+      id,
+    };
+  }
+  if (g.family === 'volume') {
+    return {
+      name: g.name,
+      quantity: g.ml >= 1000 ? +(g.ml / 1000).toFixed(2) : g.ml,
+      unit: g.ml >= 1000 ? 'l' : 'ml',
+      category: g.category,
+      source,
+      id,
+    };
+  }
+  if (g.family === 'spoon') {
+    const { quantity, unit } = summarizeSpoons(g.tsp, g.units);
+    return { name: g.name, quantity, unit, category: g.category, source, id };
+  }
+  return { name: g.name, quantity: g.quantity, unit: g.unit, category: g.category, source, id };
 }
 
 // Présentation d'un total de mesures culinaires. Une seule unité d'origine : on la garde
@@ -142,7 +179,16 @@ export function effectiveMode(name, pref) {
 //    sauf si l'utilisateur a marqué « il m'en manque » pour cette liste (`needed`). Ces deux
 //    réglages ne s'appliquent qu'aux lignes issues uniquement des recettes : un article ajouté
 //    à la main (source 'manual' ou 'mixed') reste toujours affiché normalement.
+// 6. Coché par repas : `checked` (global) vaut pour toutes les parts ; sinon seules les sources
+//    listées dans `checkedSources` sont couvertes. Une ligne est cochée quand toutes les sources
+//    de l'ingrédient le sont : cocher un repas ne coche pas la part d'un autre repas.
 export function applyUserPreferences(items, { ingredientPrefs, categoryStores, itemOverrides }) {
+  const sourcesByName = new Map();
+  for (const { name, parts = [] } of items) {
+    if (!sourcesByName.has(name)) sourcesByName.set(name, new Set());
+    for (const part of parts) for (const source of part.sources) sourcesByName.get(name).add(source);
+  }
+
   return items.flatMap((item) => {
     const pref = ingredientPrefs.get(item.name);
     const mode = item.source === 'recipe' ? effectiveMode(item.name, pref) : 'normal';
@@ -150,10 +196,18 @@ export function applyUserPreferences(items, { ingredientPrefs, categoryStores, i
     const category = pref?.category || item.category;
     const override = itemOverrides?.get(item.name);
     const store = override?.store || pref?.store || categoryStores.get(category) || null;
-    const checked = Boolean(override?.checked);
+    const allSources = [...sourcesByName.get(item.name)];
+    const stored = new Set(override?.checkedSources ?? []);
+    const checkedSources = override?.checked ? allSources : allSources.filter((s) => stored.has(s));
+    const checked = Boolean(override?.checked) || (allSources.length > 0 && checkedSources.length === allSources.length);
+    const covered = new Set(checkedSources);
+    const parts = (item.parts ?? []).map((part) => ({
+      ...part,
+      checked: checked || (part.sources.length > 0 && part.sources.every((s) => covered.has(s))),
+    }));
     const needed = Boolean(override?.needed);
     const pantry = mode === 'pantry' && !needed;
-    return [{ ...item, ...applyQuantityOverride(item, override), category, store, checked, mode, needed, pantry }];
+    return [{ ...item, ...applyQuantityOverride(item, override), category, store, checked, checkedSources, parts, mode, needed, pantry }];
   });
 }
 
@@ -216,11 +270,14 @@ export function computeShoppingList(entries, manualItems = []) {
 
     const scale = scaleFactor(entry, recipe);
 
-    for (const ing of recipe.ingredients ?? []) {
-      flatItems.push({ name: ing.name, quantity: ing.quantity * scale, unit: ing.unit, category: ing.category });
-    }
-    for (const sp of recipe.spices ?? []) {
-      flatItems.push({ name: sp.name, quantity: sp.quantity * scale, unit: sp.unit, category: sp.category });
+    const meal = {
+      mealId: String(recipe._id ?? recipe.name ?? ''),
+      mealName: recipe.name,
+      sourceId: entry._id ? String(entry._id) : undefined,
+    };
+
+    for (const { name, quantity, unit, category } of [...(recipe.ingredients ?? []), ...(recipe.spices ?? [])]) {
+      flatItems.push({ name, quantity: quantity * scale, unit, category, ...meal });
     }
   }
 
@@ -231,6 +288,7 @@ export function computeShoppingList(entries, manualItems = []) {
       unit: item.unit,
       category: item.category,
       manualId: item._id.toString(),
+      sourceId: item._id.toString(),
     });
   }
 

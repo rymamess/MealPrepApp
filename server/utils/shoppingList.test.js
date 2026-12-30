@@ -261,3 +261,35 @@ test('une quantité saisie à la main en c. à soupe est comparée à la valeur 
   const edited = applyUserPreferences([auto], ctx([], [{ name: 'paprika', quantity: 3, unit: 'c. à soupe' }]));
   assert.equal(edited[0].quantityEdited, true);
 });
+
+test('checking one meal does not check the share of another meal', () => {
+  const recipe = (id, quantity) => ({ _id: id, name: id, servings: 2, ingredients: [{ name: 'Oignon', quantity, unit: 'unité' }] });
+  const list = computeShoppingList([
+    { _id: 'e1', servings: 2, itemId: recipe('chili', 1) },
+    { _id: 'e2', servings: 2, itemId: recipe('tacos', 2) },
+  ]);
+  const prefs = (checkedSources, checked = false) => ({
+    ingredientPrefs: new Map(),
+    categoryStores: new Map(),
+    itemOverrides: new Map([['oignon', { checked, checkedSources }]]),
+  });
+
+  const [partial] = applyUserPreferences(list, prefs(['e1']));
+  assert.equal(partial.checked, false);
+  assert.deepEqual(partial.parts.map((p) => [p.mealName, p.quantity, p.checked]), [['chili', 1, true], ['tacos', 2, false]]);
+
+  assert.equal(applyUserPreferences(list, prefs(['e1', 'e2']))[0].checked, true);
+  assert.ok(applyUserPreferences(list, prefs([], true))[0].parts.every((p) => p.checked));
+});
+
+test('splits a mixed line between the meal and the manual addition', () => {
+  const [line] = computeShoppingList(
+    [{ _id: 'e1', itemId: { _id: 'r', name: 'Crêpes', ingredients: [{ name: 'Farine', quantity: 900, unit: 'g' }] } }],
+    [manual({ id: 'm1', name: 'Farine', category: 'Grains', quantity: 0.5, unit: 'kg' })]
+  );
+  assert.equal(line.quantity, 1.4);
+  assert.deepEqual(line.parts.map((p) => [p.mealId, p.quantity, p.unit, p.sources]), [
+    ['r', 900, 'g', ['e1']],
+    [null, 500, 'g', ['m1']],
+  ]);
+});

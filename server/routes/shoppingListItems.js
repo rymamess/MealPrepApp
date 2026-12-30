@@ -102,7 +102,7 @@ router.put("/store-override", async (req, res) => {
     if (!store || !store.trim()) {
       // Ne supprime le document que s'il ne porte pas non plus un état coché ou une quantité modifiée à conserver.
       const existing = await ShoppingListItemOverride.findOne(filter);
-      if (existing?.checked || existing?.needed || existing?.quantity != null) {
+      if (existing?.checked || existing?.checkedSources?.length || existing?.needed || existing?.quantity != null) {
         existing.store = undefined;
         await existing.save();
       } else {
@@ -125,12 +125,17 @@ router.put("/store-override", async (req, res) => {
 // 🔹 PUT cocher/décocher ponctuellement un item de liste de courses, pour la période
 // donnée uniquement. Persiste jusqu'à ce que l'utilisateur le décoche manuellement
 // (ne se réinitialise pas au changement d'onglet ni au redémarrage de l'app).
+// `checkedSources` (facultatif) coche seulement la part de certains repas (voir
+// applyUserPreferences) ; l'état envoyé remplace entièrement le précédent.
 router.put("/checked", async (req, res) => {
   try {
-    const { name, periodStart, periodEnd, checked } = req.body;
+    const { name, periodStart, periodEnd, checked, checkedSources = [] } = req.body;
 
     if (!name || !name.trim()) {
       return res.status(400).json({ error: "Name is required" });
+    }
+    if (!Array.isArray(checkedSources) || checkedSources.some((s) => typeof s !== "string")) {
+      return res.status(400).json({ error: "Invalid checkedSources" });
     }
 
     const startDate = parseISODateUTC(periodStart, "start");
@@ -145,16 +150,16 @@ router.put("/checked", async (req, res) => {
 
     const updated = await ShoppingListItemOverride.findOneAndUpdate(
       filter,
-      { $set: { checked: isChecked } },
+      { $set: { checked: isChecked, checkedSources } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
     // Pas de magasin ponctuel, plus coché, pas de quantité modifiée : plus rien à retenir, on nettoie.
-    if (!isChecked && !updated.needed && !updated.store && updated.quantity == null) {
+    if (!isChecked && checkedSources.length === 0 && !updated.needed && !updated.store && updated.quantity == null) {
       await ShoppingListItemOverride.deleteOne(filter);
     }
 
-    res.json({ checked: isChecked });
+    res.json({ checked: isChecked, checkedSources });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -185,7 +190,7 @@ router.put("/needed", async (req, res) => {
       { $set: { needed: isNeeded } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-    if (!isNeeded && !updated.checked && !updated.store && updated.quantity == null) {
+    if (!isNeeded && !updated.checked && !updated.checkedSources?.length && !updated.store && updated.quantity == null) {
       await ShoppingListItemOverride.deleteOne(filter);
     }
 
@@ -221,7 +226,7 @@ router.put("/quantity", async (req, res) => {
       if (existing) {
         existing.quantity = undefined;
         existing.unit = undefined;
-        if (!existing.store && !existing.checked && !existing.needed) {
+        if (!existing.store && !existing.checked && !existing.checkedSources?.length && !existing.needed) {
           await ShoppingListItemOverride.deleteOne(filter);
         } else {
           await existing.save();

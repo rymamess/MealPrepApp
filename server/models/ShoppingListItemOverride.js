@@ -13,6 +13,9 @@ const ShoppingListItemOverrideSchema = new mongoose.Schema({
   itemKey: { type: String, required: true, trim: true }, // nom normalisé (trim+lowercase), même clé que l'agrégation dans utils/shoppingList.js
   store: { type: String, trim: true },
   checked: { type: Boolean, default: false },
+  // Coché repas par repas (vue « Repas ») : ids des entrées du planning et des articles manuels
+  // dont la part est couverte. Sans effet quand `checked` est vrai (tout est couvert).
+  checkedSources: { type: [String], default: undefined },
   // « Il m'en manque » : sort un ingrédient « en réserve » de la section repliée pour cette période.
   needed: { type: Boolean, default: false },
   // Quantité saisie à la main : remplace la valeur calculée automatiquement pour cette période

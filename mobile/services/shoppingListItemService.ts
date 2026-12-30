@@ -54,12 +54,13 @@ export const setShoppingListItemChecked = async (
   name: string,
   periodStart: string,
   periodEnd: string,
-  checked: boolean
+  checked: boolean,
+  checkedSources?: string[]
 ): Promise<{ checked: boolean }> => {
   const res = await apiFetch(`${API_BASE_URL}/shoppingListItems/checked`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", ...(await authHeaders()) },
-    body: JSON.stringify({ name, periodStart, periodEnd, checked }),
+    body: JSON.stringify({ name, periodStart, periodEnd, checked, checkedSources }),
   });
   if (!res.ok) throw new Error("Impossible de mettre à jour cet item");
   return res.json();

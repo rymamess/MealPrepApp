@@ -40,6 +40,8 @@ import { ShoppingListItem } from '@/types/MealPlan';
 import { Unit, UNITS } from '@/types/Meal';
 import { IngredientMode, Store, UserCategory } from '@/types/Preferences';
 import { getContrastTextColor } from '@/utils/color';
+import { applyCheckState, CheckState, toggleSources } from '@/utils/shoppingListChecks';
+import { groupByMeal, MealRow, OTHER_SECTION } from '@/utils/shoppingListMeals';
 import { groupLinesByName } from '@/utils/shoppingListMerge';
 import { buildShoppingListMessage } from '@/utils/shoppingListShare';
 
@@ -61,7 +63,8 @@ function unitChoicesFor(unit: string): Unit[] {
 
 const formatQuantityText = (quantity: number, unit: string) =>
   unit === 'au goût' ? 'au goût' : `${quantity} ${unit}`;
-type ViewMode = 'category' | 'store';
+type ViewMode = 'category' | 'store' | 'meal';
+const VIEW_MODE_LABELS: Record<ViewMode, string> = { category: 'Catégorie', store: 'Magasin', meal: 'Repas' };
 
 export default function ShoppingListScreen() {
   const colorScheme = useColorScheme();
@@ -159,7 +162,15 @@ export default function ShoppingListScreen() {
     [userCategories]
   );
 
-  type Section = { key: string; title: string; color: string; icon: string; items: ShoppingListItem[] };
+  type Section = {
+    key: string;
+    title: string;
+    color: string;
+    icon: string;
+    items: ShoppingListItem[];
+    // Vue « Repas » : toutes les lignes du repas, y compris les cochées masquées.
+    mealRows?: MealRow[];
+  };
 
   // Les articles « en réserve » (huile, épices…) sortent des sections, dans les deux vues, et
   // vont dans une section repliée à part.
@@ -174,6 +185,24 @@ export default function ShoppingListScreen() {
   const allChecked = hideChecked && items.some((item) => !item.pantry) && mainItems.length === 0;
 
   const sections = useMemo<Section[]>(() => {
+    if (viewMode === 'meal') {
+      return groupByMeal(items.filter((item) => !item.pantry)).flatMap((group) => {
+        const visible = hideChecked ? group.items.filter((item) => !item.checked) : group.items;
+        const isOther = group.key === OTHER_SECTION;
+        if (visible.length === 0 && !isOther) return [];
+        return [
+          {
+            key: group.key,
+            title: group.times > 1 ? `${group.title} (×${group.times})` : group.title,
+            color: isOther ? `${theme.text}55` : theme.tint,
+            icon: isOther ? 'dots-horizontal' : 'silverware-fork-knife',
+            items: visible,
+            mealRows: isOther ? undefined : group.items,
+          },
+        ];
+      });
+    }
+
     if (viewMode === 'store') {
       const groups = new Map<string, ShoppingListItem[]>();
       const storeNames = [...new Set(mainItems.map((item) => item.store).filter((s): s is string => !!s))].sort();
@@ -205,30 +234,60 @@ export default function ShoppingListScreen() {
         const meta = resolveCategoryMeta(category, userCategories);
         return { key: category, title: meta.label, color: meta.color, icon: meta.icon, items: categoryItems };
       });
-  }, [mainItems, viewMode, allCategories, userCategories, theme.text, theme.tint]);
+  }, [items, hideChecked, mainItems, viewMode, allCategories, userCategories, theme.text, theme.tint]);
 
   const rowKey = (item: ShoppingListItem) =>
     item.id ? `item-${item.id}` : `recipe-${item.category}-${item.name}-${item.unit}`;
 
-  const toggleChecked = async (item: ShoppingListItem) => {
-    const lower = item.name.trim().toLowerCase();
-    const nextChecked = !item.checked;
-    setItems((prev) => prev.map((it) => (it.name.trim().toLowerCase() === lower ? { ...it, checked: nextChecked } : it)));
-    const check = { name: item.name, periodStart, periodEnd, checked: nextChecked };
+  const saveCheck = async (name: string, state: CheckState, previous: CheckState) => {
+    setItems((prev) => applyCheckState(prev, name, state));
+    const check = { name, periodStart, periodEnd, ...state };
     try {
-      await setShoppingListItemChecked(item.name, periodStart, periodEnd, nextChecked);
+      await setShoppingListItemChecked(name, periodStart, periodEnd, state.checked, state.checkedSources);
       await dequeueCheck(check);
-      patchSnapshotChecked(periodStart, periodEnd, item.name, nextChecked);
+      patchSnapshotChecked(periodStart, periodEnd, name, state);
     } catch (err) {
       if (isNetworkError(err)) {
         // Pas de réseau : on garde la case cochée et on l'enverra dès que possible.
         await enqueueCheck(check);
-        patchSnapshotChecked(periodStart, periodEnd, item.name, nextChecked);
+        patchSnapshotChecked(periodStart, periodEnd, name, state);
         return;
       }
-      setItems((prev) => prev.map((it) => (it.name.trim().toLowerCase() === lower ? { ...it, checked: !nextChecked } : it)));
+      setItems((prev) => applyCheckState(prev, name, previous));
       Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de mettre à jour cet item');
     }
+  };
+
+  // Coche ou décoche les lignes d'un repas : seule la part de ce repas change.
+  const setRowsChecked = (rows: MealRow[], checked: boolean) => {
+    const sourcesByName = new Map<string, string[]>();
+    for (const row of rows) sourcesByName.set(row.name, [...(sourcesByName.get(row.name) ?? []), ...row.sources]);
+    for (const [name, sources] of sourcesByName) {
+      const item = items.find((it) => it.name === name);
+      if (!item) continue;
+      // Sans détail par repas (ancien cache), on coche l'ingrédient en entier.
+      const next = sources.length > 0 ? toggleSources(item, sources, checked) : { checked };
+      saveCheck(name, next, { checked: item.checked, checkedSources: item.checkedSources });
+    }
+  };
+
+  const toggleChecked = (item: ShoppingListItem) => {
+    if (viewMode === 'meal') {
+      setRowsChecked([item as MealRow], !item.checked);
+      return;
+    }
+    saveCheck(item.name, { checked: !item.checked }, { checked: item.checked, checkedSources: item.checkedSources });
+  };
+
+  // Vue catégorie / magasin : quand seuls certains repas sont cochés, rappelle ce qu'il reste.
+  const remainingNote = (lines: ShoppingListItem[]) => {
+    if (viewMode === 'meal' || lines.every((line) => line.checked)) return null;
+    const parts = lines.flatMap((line) => line.parts ?? []);
+    if (!parts.some((part) => part.checked)) return null;
+    return parts
+      .filter((part) => !part.checked)
+      .map((part) => `${part.mealName ?? 'Autres'} (${formatQuantityText(part.quantity, part.unit)})`)
+      .join(', ');
   };
 
   const handlePickIngredient = (name: string, category: IngredientCategory) => {
@@ -478,7 +537,7 @@ export default function ShoppingListScreen() {
         >
           <View style={styles.toolbar}>
             <View style={[styles.viewModeToggle, styles.toolbarToggle, { borderColor: theme.border }]}>
-              {(['category', 'store'] as ViewMode[]).map((mode) => {
+              {(['category', 'store', 'meal'] as ViewMode[]).map((mode) => {
                 const isActive = viewMode === mode;
                 return (
                   <Pressable
@@ -487,7 +546,7 @@ export default function ShoppingListScreen() {
                     onPress={() => setViewMode(mode)}
                   >
                     <Text style={[styles.viewModeLabel, { color: isActive ? contrastColor : theme.text }]}>
-                      {mode === 'category' ? 'Par catégorie' : 'Par magasin'}
+                      {VIEW_MODE_LABELS[mode]}
                     </Text>
                   </Pressable>
                 );
@@ -517,21 +576,44 @@ export default function ShoppingListScreen() {
             </Pressable>
           </View>
 
-          {sections.map(({ key, title, color, icon, items: sectionItems }) => {
+          {sections.map(({ key, title, color, icon, items: sectionItems, mealRows }) => {
+            const mealDone = mealRows?.every((row) => row.checked) ?? false;
             return (
               <View key={key} style={styles.section}>
                 <View style={styles.sectionHeader}>
                   <View style={[styles.iconBadge, { backgroundColor: color }]}>
                     <MaterialCommunityIcons name={icon as any} size={16} color={getContrastTextColor(color)} />
                   </View>
-                  <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
+                  <Text style={[styles.sectionTitle, { color: theme.text, flex: 1 }]}>{title}</Text>
+                  {mealRows ? (
+                    <Pressable
+                      style={styles.mealCheck}
+                      onPress={() => setRowsChecked(mealRows, !mealDone)}
+                      hitSlop={8}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: mealDone }}
+                      accessibilityLabel={`J'ai tout pour ${title}`}
+                    >
+                      <Text style={[styles.removeLabel, { color: theme.tint }]}>J&apos;ai tout</Text>
+                      <View
+                        style={[
+                          styles.checkbox,
+                          { borderColor: theme.tint },
+                          mealDone && { backgroundColor: theme.tint },
+                        ]}
+                      >
+                        {mealDone ? <Text style={[styles.checkmark, { color: contrastColor }]}>✓</Text> : null}
+                      </View>
+                    </Pressable>
+                  ) : null}
                 </View>
 
                 {groupLinesByName(sectionItems).map((group) => {
                   // Lignes du même article en unités incompatibles : une seule ligne, plusieurs quantités.
                   const item = group[0];
                   const key = rowKey(item);
-                  const isChecked = item.checked;
+                  const isChecked = group.every((line) => line.checked);
+                  const remaining = remainingNote(group);
                   return (
                     <Pressable
                       key={key}
@@ -557,6 +639,9 @@ export default function ShoppingListScreen() {
                         {item.needed ? (
                           <Text style={[styles.itemEditedNote, { color: theme.tint }]}>Il m&apos;en manque</Text>
                         ) : null}
+                        {remaining ? (
+                          <Text style={[styles.itemEditedNote, { color: theme.tint }]}>Reste pour : {remaining}</Text>
+                        ) : null}
                         {group.map((line) =>
                           line.quantityEdited && line.autoQuantity != null && line.autoUnit ? (
                             <Text key={rowKey(line)} style={[styles.itemEditedNote, { color: theme.tint }]}>
@@ -569,6 +654,14 @@ export default function ShoppingListScreen() {
                       {group.map((line) =>
                       line.unit === 'au goût' ? (
                         <Text key={rowKey(line)} style={[styles.quantityChipLabel, { color: `${theme.text}99` }]}>au goût</Text>
+                      ) : viewMode === 'meal' && line.source !== 'manual' ? (
+                        // Part d'un repas : la quantité se modifie sur le total, dans les autres vues.
+                        <Text
+                          key={rowKey(line)}
+                          style={[styles.quantityChipLabel, { color: theme.text }, isChecked && styles.itemLabelChecked]}
+                        >
+                          {formatQuantityText(line.quantity, line.unit)}
+                        </Text>
                       ) : (
                         <Pressable
                           key={rowKey(line)}
@@ -606,6 +699,7 @@ export default function ShoppingListScreen() {
                   );
                 })}
 
+                {mealRows ? null : (
                 <View style={[styles.itemRow, { borderColor: theme.border }]}>
                   <View style={[styles.checkbox, styles.checkboxPlaceholder, { borderColor: `${theme.text}33` }]} />
                   <TextInput
@@ -622,6 +716,7 @@ export default function ShoppingListScreen() {
                     accessibilityLabel={`Ajouter un article à ${title}`}
                   />
                 </View>
+                )}
               </View>
             );
           })}
@@ -878,6 +973,11 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  mealCheck: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   sectionTitle: {
     fontSize: 13,
