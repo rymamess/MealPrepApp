@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localNow, isDue, itemsToDefrost, defrostMessage, isValidTime, isValidTimezone } from './reminders.js';
+import { localNow, isDue, itemsToDefrost, defrostMessage, isValidTime, isValidTimezone, isCustomDue, skipToday } from './reminders.js';
 
 test('localNow donne la date et l\'heure dans le fuseau, été comme hiver', () => {
   const winter = localNow('Europe/Paris', new Date('2026-01-02T23:30:00Z'));
@@ -36,4 +36,17 @@ test('validation de l\'heure et du fuseau', () => {
   assert.equal(isValidTime('24:00'), false);
   assert.equal(isValidTimezone('Europe/Paris'), true);
   assert.equal(isValidTimezone('Mars/Base'), false);
+});
+
+test('rappels personnels : répétition, date, désactivation et création après l\'heure', () => {
+  const now = { date: '2026-01-03', minutes: 12 * 60, weekday: 6 };
+  const base = { enabled: true, time: '12:00', lastSentDate: null };
+  assert.equal(isCustomDue(now, { ...base, repeat: 'daily' }), true);
+  assert.equal(isCustomDue(now, { ...base, repeat: 'daily', enabled: false }), false);
+  assert.equal(isCustomDue(now, { ...base, repeat: 'weekly', day: 6 }), true);
+  assert.equal(isCustomDue(now, { ...base, repeat: 'weekly', day: 0 }), false);
+  assert.equal(isCustomDue(now, { ...base, repeat: 'once', date: '2026-01-03' }), true);
+  assert.equal(isCustomDue(now, { ...base, repeat: 'once', date: '2026-01-04' }), false);
+  assert.equal(skipToday(now, '11:30'), '2026-01-03');
+  assert.equal(skipToday(now, '12:30'), null);
 });

@@ -39,9 +39,31 @@ export function localNow(timezone, now = new Date()) {
   };
 }
 
-export function isDue(now, time, lastSentDate) {
+const minutesOf = (time) => {
   const [h, m] = time.split(":").map(Number);
-  const late = now.minutes - (h * 60 + m);
+  return h * 60 + m;
+};
+
+export function isCustomDue(now, reminder) {
+  if (!reminder.enabled) return false;
+  if (reminder.repeat === "weekly" && reminder.day !== now.weekday) return false;
+  if (reminder.repeat === "once" && reminder.date !== now.date) return false;
+  return isDue(now, reminder.time, reminder.lastSentDate);
+}
+
+// Au moment où un rappel est créé ou réactivé : si son heure est déjà passée aujourd'hui, on le
+// considère comme envoyé, pour qu'il ne parte pas immédiatement.
+export const skipToday = (now, time) => (minutesOf(time) <= now.minutes ? now.date : null);
+
+export const customMessage = (reminder) => ({
+  title: "⏰ Rappel",
+  body: reminder.text,
+  url: "/profile",
+  tag: `custom-${reminder._id}`,
+});
+
+export function isDue(now, time, lastSentDate) {
+  const late = now.minutes - minutesOf(time);
   return late >= 0 && late <= LATE_LIMIT_MINUTES && lastSentDate !== now.date;
 }
 

@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 
+import { CustomReminders, DAY_OPTIONS, TIME_OPTIONS } from '@/components/CustomReminders';
 import { SelectField } from '@/components/SelectField';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -17,14 +18,6 @@ import {
 } from '@/services/pushService';
 import { Alert } from '@/utils/alert';
 import { getContrastTextColor } from '@/utils/color';
-
-const DAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
-const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 0].map((d) => ({ label: DAYS[d], value: String(d) }));
-const TIME_OPTIONS = Array.from({ length: 33 }, (_, i) => {
-  const minutes = 6 * 60 + i * 30; // de 6 h à 22 h
-  const value = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${minutes % 60 ? '30' : '00'}`;
-  return { label: value, value };
-});
 
 const message = (err: unknown) => (err instanceof Error ? err.message : 'Une erreur est survenue');
 
@@ -146,6 +139,7 @@ export function ReminderSettingsCard() {
               </View>
             </View>
           ) : null}
+          <CustomReminders reminders={settings.reminders} onChange={(next) => setConfig((c) => c && { ...c, settings: next })} />
           {button(
             'Envoyer une notification test',
             () =>

@@ -3,6 +3,18 @@ import { Platform } from 'react-native';
 import { API_BASE_URL } from '@/constants/config';
 import { apiFetch, authHeaders, LONG_TIMEOUT_MS } from '@/services/apiClient';
 
+export type CustomReminder = {
+  _id: string;
+  text: string;
+  repeat: 'daily' | 'weekly' | 'once';
+  day?: number;
+  date?: string; // 'YYYY-MM-DD'
+  time: string;
+  enabled: boolean;
+};
+
+export type NewReminder = Omit<CustomReminder, '_id' | 'enabled'>;
+
 export type ReminderSettings = {
   defrostEnabled: boolean;
   defrostDay: number; // 0 = dimanche
@@ -10,6 +22,7 @@ export type ReminderSettings = {
   shoppingEnabled: boolean;
   shoppingDay: number;
   shoppingTime: string;
+  reminders: CustomReminder[];
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -30,6 +43,17 @@ export const saveReminderSettings = (patch: Partial<ReminderSettings>): Promise<
     method: 'PUT',
     body: JSON.stringify({ ...patch, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   });
+
+// Le fuseau est enregistré d'abord : « déjà passé » se juge à l'heure du téléphone.
+export const addReminder = async (reminder: NewReminder): Promise<ReminderSettings> => {
+  await saveReminderSettings({});
+  return request('/reminders', { method: 'POST', body: JSON.stringify(reminder) });
+};
+
+export const setReminderEnabled = (id: string, enabled: boolean): Promise<ReminderSettings> =>
+  request(`/reminders/${id}`, { method: 'PUT', body: JSON.stringify({ enabled }) });
+
+export const deleteReminder = (id: string): Promise<ReminderSettings> => request(`/reminders/${id}`, { method: 'DELETE' });
 
 export const sendTestNotification = (): Promise<{ sent: number }> => request('/test', { method: 'POST' });
 

@@ -6,7 +6,15 @@ import NotificationSettings from "../models/NotificationSettings.js";
 import PushSubscription from "../models/PushSubscription.js";
 import { loadShoppingList } from "./shoppingListData.js";
 import { parseISODateUTC, shiftDays } from "./dateRange.js";
-import { localNow, isDue, itemsToDefrost, defrostMessage, shoppingMessage } from "./reminders.js";
+import {
+  localNow,
+  isDue,
+  isCustomDue,
+  itemsToDefrost,
+  defrostMessage,
+  shoppingMessage,
+  customMessage,
+} from "./reminders.js";
 
 export const pushConfigured = () => Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 
@@ -103,6 +111,14 @@ export async function sendDueReminders(now = new Date()) {
           { $set: { [field]: local.date } }
         );
         if (claimed.modifiedCount) sent += await sendToUser(userId, message);
+      }
+      for (const reminder of settings.reminders) {
+        if (!isCustomDue(local, reminder)) continue;
+        const claimed = await NotificationSettings.updateOne(
+          { _id: settings._id, reminders: { $elemMatch: { _id: reminder._id, lastSentDate: { $ne: local.date } } } },
+          { $set: { "reminders.$.lastSentDate": local.date } }
+        );
+        if (claimed.modifiedCount) sent += await sendToUser(userId, customMessage(reminder));
       }
     } catch (err) {
       console.error("Rappels impossibles pour un utilisateur :", err.message);
