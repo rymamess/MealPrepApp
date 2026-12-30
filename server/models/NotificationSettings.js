@@ -6,6 +6,7 @@ const NotificationSettingsSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true },
   timezone: { type: String, default: "Europe/Paris" },
   defrostEnabled: { type: Boolean, default: true },
+  defrostDay: { type: Number, min: 0, max: 6, default: 6 }, // 0 = dimanche
   defrostTime: { type: String, default: "19:00" },
   shoppingEnabled: { type: Boolean, default: true },
   shoppingDay: { type: Number, min: 0, max: 6, default: 6 }, // 0 = dimanche

@@ -111,11 +111,22 @@ export function ReminderSettingsCard() {
       ) : (
         <>
           <View style={styles.row}>
-            <Text style={[styles.rowLabel, { color: theme.text }]}>Décongélation (la veille)</Text>
+            <Text style={[styles.rowLabel, { color: theme.text }]}>Décongélation</Text>
             <Switch value={settings.defrostEnabled} onValueChange={(v) => update({ defrostEnabled: v })} disabled={busy} />
           </View>
           {settings.defrostEnabled ? (
-            <SelectField value={settings.defrostTime} options={TIME_OPTIONS} onChange={(v) => update({ defrostTime: v })} />
+            <View style={styles.selects}>
+              <View style={styles.select}>
+                <SelectField
+                  value={String(settings.defrostDay)}
+                  options={DAY_OPTIONS}
+                  onChange={(v) => update({ defrostDay: Number(v) })}
+                />
+              </View>
+              <View style={styles.select}>
+                <SelectField value={settings.defrostTime} options={TIME_OPTIONS} onChange={(v) => update({ defrostTime: v })} />
+              </View>
+            </View>
           ) : null}
           <View style={styles.row}>
             <Text style={[styles.rowLabel, { color: theme.text }]}>Courses</Text>

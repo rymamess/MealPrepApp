@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localNow, isDue, itemsToDefrost, isValidTime, isValidTimezone } from './reminders.js';
+import { localNow, isDue, itemsToDefrost, defrostMessage, isValidTime, isValidTimezone } from './reminders.js';
 
 test('localNow donne la date et l\'heure dans le fuseau, été comme hiver', () => {
   const winter = localNow('Europe/Paris', new Date('2026-01-02T23:30:00Z'));
@@ -18,21 +18,17 @@ test('isDue : à l\'heure, en retard toléré, jamais deux fois le même jour', 
   assert.equal(isDue(at(19 * 60 + 15), '19:00', '2026-01-03'), false);
 });
 
-test('itemsToDefrost : viandes et poissons, hors « jamais congelé » et repas frais', () => {
-  const recipe = (name, ingredients) => ({ itemId: { name, ingredients, spices: [] } });
-  const poulet = { name: 'Poulet', category: 'Meat' };
-  const thon = { name: 'Thon', category: 'Seafood' };
-  const riz = { name: 'Riz', category: 'Grains' };
-  const result = itemsToDefrost(
-    [
-      recipe('Curry', [poulet, riz]),
-      recipe('Salade', [thon]),
-      { ...recipe('Rôti', [{ name: 'Boeuf', category: 'Meat' }]), fresh: true },
-      { itemId: null },
-    ],
+test('itemsToDefrost : quantités totales, hors « jamais congelé » et repas frais', () => {
+  const recipe = (ingredients) => ({ servings: 2, itemId: { servings: 2, ingredients, spices: [] } });
+  const poulet = { name: 'Poulet', quantity: 600, unit: 'g', category: 'Meat' };
+  const thon = { name: 'Thon', quantity: 1, unit: 'unité', category: 'Seafood' };
+  const riz = { name: 'Riz', quantity: 200, unit: 'g', category: 'Grains' };
+  const boeuf = { name: 'Boeuf', quantity: 500, unit: 'g', category: 'Meat' };
+  const items = itemsToDefrost(
+    [recipe([poulet, riz]), recipe([poulet, thon]), { ...recipe([boeuf]), fresh: true }, { itemId: null }],
     new Set(['thon'])
   );
-  assert.deepEqual(result, { ingredients: ['Poulet'], meals: ['Curry'] });
+  assert.equal(defrostMessage(items).body, 'Poulet 1,2 kg');
 });
 
 test('validation de l\'heure et du fuseau', () => {

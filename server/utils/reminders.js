@@ -1,4 +1,5 @@
 // Logique pure des rappels : quand les envoyer et quoi écrire.
+import { computeShoppingList } from "./shoppingList.js";
 
 // Un rappel manqué (serveur indisponible) reste envoyable pendant ce délai, pas au-delà.
 export const LATE_LIMIT_MINUTES = 180;
@@ -44,31 +45,22 @@ export function isDue(now, time, lastSentDate) {
   return late >= 0 && late <= LATE_LIMIT_MINUTES && lastSentDate !== now.date;
 }
 
-// Viandes et poissons à sortir pour ces repas. Congelés par défaut, sauf les ingrédients
-// marqués « jamais congelé » (noms en minuscules) et les repas marqués « frais cette fois ».
+// Viandes et poissons à sortir pour ces repas (batch cooking : quantités totales). Congelés par
+// défaut, sauf les ingrédients « jamais congelé » (noms en minuscules) et les repas « frais ».
 export function itemsToDefrost(entries, neverFrozen = new Set()) {
-  const names = new Map();
-  const meals = new Set();
-  for (const entry of entries) {
-    const recipe = entry.itemId; // doc populé ; null si la recette a été supprimée
-    if (!recipe || entry.fresh) continue;
-    for (const ing of [...(recipe.ingredients ?? []), ...(recipe.spices ?? [])]) {
-      const key = ing.name.trim().toLowerCase();
-      if (!FROZEN_CATEGORIES.includes(ing.category) || neverFrozen.has(key)) continue;
-      names.set(key, ing.name.trim());
-      meals.add(recipe.name);
-    }
-  }
-  return { ingredients: [...names.values()], meals: [...meals] };
+  return computeShoppingList(entries.filter((e) => !e.fresh)).filter(
+    (i) => FROZEN_CATEGORIES.includes(i.category) && !neverFrozen.has(i.name)
+  );
 }
 
-export function defrostMessage({ ingredients, meals }) {
-  return {
-    title: "🧊 À décongeler pour demain",
-    body: `${ingredients.join(", ")} — pour : ${meals.join(", ")}`,
-    url: "/planning",
-    tag: "defrost",
-  };
+export function defrostMessage(items) {
+  const lines = items.map(({ name, quantity, unit }) => {
+    const label = name.charAt(0).toUpperCase() + name.slice(1);
+    if (unit === "au goût") return label;
+    const amount = quantity.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+    return unit === "unité" ? `${label} × ${amount}` : `${label} ${amount} ${unit}`;
+  });
+  return { title: "🧊 À décongeler", body: lines.join(", "), url: "/planning", tag: "defrost" };
 }
 
 export function shoppingMessage(count) {

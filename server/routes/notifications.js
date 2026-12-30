@@ -33,6 +33,7 @@ router.use(requireAuth);
 
 const publicSettings = (s) => ({
   defrostEnabled: s.defrostEnabled,
+  defrostDay: s.defrostDay,
   defrostTime: s.defrostTime,
   shoppingEnabled: s.shoppingEnabled,
   shoppingDay: s.shoppingDay,
@@ -52,7 +53,7 @@ router.get("/config", async (req, res) => {
 router.put("/settings", async (req, res) => {
   try {
     const updates = {};
-    const { defrostEnabled, defrostTime, shoppingEnabled, shoppingDay, shoppingTime, timezone } = req.body;
+    const { defrostEnabled, defrostDay, defrostTime, shoppingEnabled, shoppingDay, shoppingTime, timezone } = req.body;
 
     if (typeof defrostEnabled === "boolean") updates.defrostEnabled = defrostEnabled;
     if (typeof shoppingEnabled === "boolean") updates.shoppingEnabled = shoppingEnabled;
@@ -61,11 +62,10 @@ router.put("/settings", async (req, res) => {
       if (!isValidTime(value)) return res.status(400).json({ error: `Invalid ${field}` });
       updates[field] = value;
     }
-    if (shoppingDay !== undefined) {
-      if (!Number.isInteger(shoppingDay) || shoppingDay < 0 || shoppingDay > 6) {
-        return res.status(400).json({ error: "Invalid shoppingDay" });
-      }
-      updates.shoppingDay = shoppingDay;
+    for (const [field, value] of Object.entries({ defrostDay, shoppingDay })) {
+      if (value === undefined) continue;
+      if (!Number.isInteger(value) || value < 0 || value > 6) return res.status(400).json({ error: `Invalid ${field}` });
+      updates[field] = value;
     }
     if (timezone !== undefined) {
       if (!isValidTimezone(timezone)) return res.status(400).json({ error: "Invalid timezone" });

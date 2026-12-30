@@ -198,7 +198,7 @@ export default function PlanningScreen() {
         onPress: () => handleMoveToNext(entry),
       },
       { text: 'Modifier', onPress: () => handleEdit(entry) },
-      ...(entry.plannedDay && hasFrozenItems(entry)
+      ...(hasFrozenItems(entry)
         ? [
             {
               text: entry.fresh ? 'Finalement congelé : me rappeler' : 'Frais cette fois : pas de rappel',

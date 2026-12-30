@@ -35,7 +35,7 @@ MealPrepApp/
 
 ## Rappels (notifications push)
 
-Rappels de décongélation (la veille) et de courses, sur la version web installée (PWA).
+Rappels hebdomadaires de décongélation (batch cooking) et de courses, sur la version web installée (PWA).
 Réglages dans l'onglet Profil.
 
 Configuration du serveur (variables d'environnement Render de l'API) :

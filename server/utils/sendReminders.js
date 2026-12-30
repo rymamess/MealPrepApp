@@ -35,31 +35,30 @@ export async function sendToUser(userId, message) {
   return sent;
 }
 
-async function defrostReminder(userId, today) {
-  const tomorrow = shiftDays(parseISODateUTC(today, "start"), 1);
-  const [entries, prefs] = await Promise.all([
-    MealPlanEntry.find({ userId, plannedDay: { $gte: tomorrow, $lt: shiftDays(tomorrow, 1) } }).populate("itemId"),
-    UserIngredientPreference.find({ userId, neverFrozen: true }),
-  ]);
-  const found = itemsToDefrost(entries, new Set(prefs.map((p) => p.ingredientNameLower)));
-  return found.ingredients.length ? defrostMessage(found) : null;
+// Les périodes sont choisies sur le téléphone : on les retrouve à partir de ce qui est enregistré.
+// La prochaine période (qui commence dans la semaine) passe avant celle en cours.
+async function activePeriods(models, userId, todayDate) {
+  const filter = { userId, periodEnd: { $gte: todayDate }, periodStart: { $lte: shiftDays(todayDate, 6) } };
+  const docs = (await Promise.all(models.map((model) => model.find(filter)))).flat();
+  const periods = new Map(docs.map((d) => [`${+d.periodStart}|${+d.periodEnd}`, d]));
+  const upcoming = (p) => (p.periodStart >= todayDate ? 0 : 1);
+  return [...periods.values()].sort((a, b) => upcoming(a) - upcoming(b) || a.periodStart - b.periodStart);
 }
 
-// Les périodes sont choisies sur le téléphone : on les retrouve à partir des repas et articles
-// enregistrés. La prochaine période (dans la semaine) passe avant celle en cours.
-async function shoppingReminder(userId, today) {
-  const todayDate = parseISODateUTC(today, "start");
-  const filter = { userId, periodEnd: { $gte: todayDate }, periodStart: { $lte: shiftDays(todayDate, 7) } };
-  const docs = (
-    await Promise.all([MealPlanEntry.find(filter), ManualShoppingItem.find(filter)])
-  ).flat();
-  const periods = new Map(docs.map((d) => [`${+d.periodStart}|${+d.periodEnd}`, d]));
-  const upcomingFirst = [...periods.values()].sort((a, b) => {
-    const upcoming = (p) => (p.periodStart > todayDate ? 0 : 1);
-    return upcoming(a) - upcoming(b) || a.periodStart - b.periodStart;
-  });
+async function defrostReminder(userId, today) {
+  const [period] = await activePeriods([MealPlanEntry], userId, parseISODateUTC(today, "start"));
+  if (!period) return null;
+  const [entries, prefs] = await Promise.all([
+    MealPlanEntry.find({ userId, periodStart: period.periodStart, periodEnd: period.periodEnd }).populate("itemId"),
+    UserIngredientPreference.find({ userId, neverFrozen: true }),
+  ]);
+  const items = itemsToDefrost(entries, new Set(prefs.map((p) => p.ingredientNameLower)));
+  return items.length ? defrostMessage(items) : null;
+}
 
-  for (const { periodStart, periodEnd } of upcomingFirst) {
+async function shoppingReminder(userId, today) {
+  const periods = await activePeriods([MealPlanEntry, ManualShoppingItem], userId, parseISODateUTC(today, "start"));
+  for (const { periodStart, periodEnd } of periods) {
     const items = await loadShoppingList(userId, periodStart, periodEnd);
     const count = items.filter((i) => !i.checked && !i.pantry).length;
     if (count > 0) return shoppingMessage(count);
@@ -78,7 +77,10 @@ export async function sendDueReminders(now = new Date()) {
       const local = localNow(settings.timezone, now);
       const reminders = [
         {
-          due: settings.defrostEnabled && isDue(local, settings.defrostTime, settings.lastDefrostDate),
+          due:
+            settings.defrostEnabled &&
+            local.weekday === settings.defrostDay &&
+            isDue(local, settings.defrostTime, settings.lastDefrostDate),
           field: "lastDefrostDate",
           build: defrostReminder,
         },

@@ -5,9 +5,10 @@ import { apiFetch, authHeaders, LONG_TIMEOUT_MS } from '@/services/apiClient';
 
 export type ReminderSettings = {
   defrostEnabled: boolean;
+  defrostDay: number; // 0 = dimanche
   defrostTime: string; // 'HH:MM', heure locale
   shoppingEnabled: boolean;
-  shoppingDay: number; // 0 = dimanche
+  shoppingDay: number;
   shoppingTime: string;
 };
 
