@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +26,8 @@ import { Ingredient, Meal, MEAL_CATEGORY_LABELS } from '@/types/Meal';
 import { getContrastTextColor } from '@/utils/color';
 import { formatTemperature } from '@/utils/temperature';
 import { capitalize, formatQuantity, parseSteps } from '@/utils/mealDetail';
+import { buildRecipeHtml, recipeFileName } from '@/utils/recipeHtml';
+import { shareHtmlFile } from '@/utils/shareRecipe';
 import { difficultyLabel, formatMinutes, formatTotalTime } from '@/utils/mealFormat';
 import { addDays, formatISODate } from '@/utils/week';
 
@@ -106,6 +109,16 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
     });
   };
 
+  // Le fichier reprend les portions et l'unité de température affichées à l'écran.
+  const handleShare = async () => {
+    try {
+      const html = buildRecipeHtml(meal, servings, temperatureUnit);
+      await shareHtmlFile(html, recipeFileName(meal.name), meal.name);
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de partager la recette');
+    }
+  };
+
   const openOwnerMenu = () => {
     Alert.alert(meal.name, undefined, [
       ...(onEdit ? [{ text: 'Modifier', onPress: onEdit }] : []),
@@ -184,6 +197,11 @@ const MealDetailBody: React.FC<Actions & { meal: Meal }> = ({ meal, itemType, on
           title: '',
           headerRight: () => (
             <View style={styles.headerActions}>
+              {Platform.OS === 'web' ? (
+                <Pressable onPress={handleShare} hitSlop={8} accessibilityLabel="Partager la recette">
+                  <MaterialCommunityIcons name="share-variant-outline" size={24} color={theme.text} />
+                </Pressable>
+              ) : null}
               <Pressable
                 onPress={handleToggleFavorite}
                 hitSlop={8}
