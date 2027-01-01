@@ -28,7 +28,7 @@ fais valider, puis tu l'enregistres via l'API du backend.
 
 - Unités : `g`, `kg`, `ml`, `l`, `unité`, `c. à soupe`, `c. à café`, `pincée`, `tasse`, `au goût`
 - Catégories d'ingrédient : `Meat`, `Seafood`, `Dairy`, `Vegetables`, `Fruits`, `Grains`, `Spices`, `Condiments`, `Other`
-- Catégories de recette (au moins une) : `Breakfast`, `Snack`, `Lunch`, `Dinner`, `Dessert`
+- Catégories de recette (au moins une) : `Breakfast` (Déjeuner), `Snack`, `Lunch` (Dîner), `Dinner` (Souper), `Dessert`, `Side` (Accompagnements)
 - `cookMode` : `Plaque` (défaut), `Four`, `Airfryer`, `Micro-ondes`, `Grill`, `Aucune`
 - `difficulty` : `Easy`, `Medium`, `Hard`
 

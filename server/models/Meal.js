@@ -16,7 +16,7 @@ export const MealBaseSchema = new mongoose.Schema({
   photo: { type: String },
   category: {
     type: [String],
-    enum: ['Breakfast','Snack','Lunch','Dinner','Dessert'],
+    enum: ['Breakfast','Snack','Lunch','Dinner','Dessert','Side'],
     required: true,
     validate: { validator: (arr) => Array.isArray(arr) && arr.length > 0, message: 'Au moins une catégorie est requise' },
   },

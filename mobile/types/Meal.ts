@@ -17,7 +17,7 @@ export const COOK_MODES = ['Plaque', 'Four', 'Airfryer', 'Micro-ondes', 'Grill',
 
 export type CookMode = (typeof COOK_MODES)[number];
 
-export type MealCategory = 'Breakfast' | 'Snack' | 'Lunch' | 'Dinner' | 'Dessert';
+export type MealCategory = 'Breakfast' | 'Snack' | 'Lunch' | 'Dinner' | 'Dessert' | 'Side';
 
 export const MEAL_CATEGORY_LABELS: Record<MealCategory, string> = {
   Breakfast: 'Déjeuner',
@@ -25,6 +25,7 @@ export const MEAL_CATEGORY_LABELS: Record<MealCategory, string> = {
   Lunch: 'Dîner',
   Dinner: 'Souper',
   Dessert: 'Dessert',
+  Side: 'Accompagnements',
 };
 
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';

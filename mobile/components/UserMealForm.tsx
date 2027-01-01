@@ -40,6 +40,7 @@ const categories: SegmentOption<MealCategory>[] = [
   { label: 'Dîner', value: 'Lunch' },
   { label: 'Souper', value: 'Dinner' },
   { label: 'Dessert', value: 'Dessert' },
+  { label: 'Accompagnements', value: 'Side' },
 ];
 
 const difficulties: SegmentOption<UserMeal['difficulty']>[] = [
