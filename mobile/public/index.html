@@ -34,6 +34,19 @@
           color-scheme: dark;
         }
       }
+      /* Comme une app native : un appui long ouvre nos menus, sans sélectionner le texte
+         ni afficher la bulle d'iOS. La saisie dans les champs reste sélectionnable. */
+      body {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      input,
+      textarea {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+      }
       #root {
         display: flex;
         height: 100%;
