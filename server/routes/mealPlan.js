@@ -2,13 +2,9 @@ import express from "express";
 import MealPlanEntry from "../models/MealPlanEntry.js";
 import Meal from "../models/Meal.js";
 import UserMeal from "../models/UserMeal.js";
-import ManualShoppingItem from "../models/ManualShoppingItem.js";
-import UserIngredientPreference from "../models/UserIngredientPreference.js";
-import UserCategoryStore from "../models/UserCategoryStore.js";
-import ShoppingListItemOverride from "../models/ShoppingListItemOverride.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-import { computeShoppingList, applyUserPreferences } from "../utils/shoppingList.js";
-import { parseISODateUTC, parseQueryRange, overlapFilter } from "../utils/dateRange.js";
+import { loadShoppingList } from "../utils/shoppingListData.js";
+import { parseISODateUTC, parseQueryRange, overlapFilter, daysBetween, shiftDays } from "../utils/dateRange.js";
 
 const router = express.Router();
 
@@ -39,21 +35,7 @@ router.get("/shopping-list", async (req, res) => {
     const range = parseQueryRange(req, res);
     if (!range) return;
 
-    const filter = overlapFilter(req.userId, range.startDate, range.endDate);
-    const [entries, manualItems, ingredientPrefDocs, categoryStoreDocs, itemOverrideDocs] = await Promise.all([
-      MealPlanEntry.find(filter).populate("itemId"),
-      ManualShoppingItem.find(filter),
-      UserIngredientPreference.find({ userId: req.userId }),
-      UserCategoryStore.find({ userId: req.userId }),
-      ShoppingListItemOverride.find({ userId: req.userId, periodStart: range.startDate, periodEnd: range.endDate }),
-    ]);
-
-    const ingredientPrefs = new Map(ingredientPrefDocs.map((p) => [p.ingredientNameLower, p]));
-    const categoryStores = new Map(categoryStoreDocs.map((c) => [c.category, c.store]));
-    const itemOverrides = new Map(itemOverrideDocs.map((o) => [o.itemKey, o]));
-
-    const items = computeShoppingList(entries, manualItems);
-    res.json(applyUserPreferences(items, { ingredientPrefs, categoryStores, itemOverrides }));
+    res.json(await loadShoppingList(req.userId, range.startDate, range.endDate));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -110,6 +92,49 @@ router.post("/", async (req, res) => {
   }
 });
 
+// 🔹 POST duplicate : copie les entrées de la période source vers une nouvelle période qui
+// commence à `targetStart`. Toutes les dates de chaque entrée (période, jour prévu) sont
+// décalées du même nombre de jours. Les repas dont la recette n'existe plus sont ignorés.
+// Les articles ajoutés à la main dans la liste de courses ne sont pas copiés.
+router.post("/duplicate", async (req, res) => {
+  try {
+    const { sourceStart, sourceEnd, targetStart } = req.body;
+    const srcStart = parseISODateUTC(sourceStart, "start");
+    const srcEnd = parseISODateUTC(sourceEnd, "end");
+    const dstStart = parseISODateUTC(targetStart, "start");
+    if (!srcStart || !srcEnd || !dstStart) {
+      return res.status(400).json({ error: "Invalid sourceStart, sourceEnd or targetStart" });
+    }
+    if (srcStart > srcEnd) {
+      return res.status(400).json({ error: "sourceStart must be before sourceEnd" });
+    }
+    const offset = daysBetween(srcStart, dstStart);
+    if (offset === 0) {
+      return res.status(400).json({ error: "La nouvelle période doit être différente de la période d'origine" });
+    }
+
+    const entries = await MealPlanEntry.find(overlapFilter(req.userId, srcStart, srcEnd)).populate("itemId");
+    const copyable = entries.filter((e) => e.itemId);
+
+    const created = await MealPlanEntry.insertMany(
+      copyable.map((e) => ({
+        userId: req.userId,
+        periodStart: shiftDays(e.periodStart, offset),
+        periodEnd: shiftDays(e.periodEnd, offset),
+        plannedDay: e.plannedDay ? shiftDays(e.plannedDay, offset) : null,
+        mealType: e.mealType,
+        itemType: e.itemType,
+        itemId: e.itemId._id,
+        servings: e.servings,
+      }))
+    );
+
+    res.status(201).json({ created: created.length, skipped: entries.length - copyable.length });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // 🔹 PUT update a meal plan entry (quantité, créneau, période, jour indicatif)
 router.put("/:id", async (req, res) => {
   try {
@@ -141,6 +166,8 @@ router.put("/:id", async (req, res) => {
       updates.periodEnd = endDate;
     }
 
+    if (req.body.fresh !== undefined) updates.fresh = Boolean(req.body.fresh);
+
     if (req.body.plannedDay !== undefined) {
       updates.plannedDay = req.body.plannedDay ? parseISODateUTC(req.body.plannedDay, "start") : null;
     }
@@ -163,6 +190,20 @@ router.put("/:id", async (req, res) => {
 });
 
 // 🔹 DELETE a meal plan entry
+// 🔹 DELETE reset : supprime toutes les entrées affichées pour une plage (celles dont la période
+// chevauche [start, end], comme GET /). Doit rester déclarée avant "/:id". Les articles ajoutés
+// à la main dans la liste de courses ne sont pas touchés.
+router.delete("/period", async (req, res) => {
+  try {
+    const range = parseQueryRange(req, res);
+    if (!range) return;
+    const result = await MealPlanEntry.deleteMany(overlapFilter(req.userId, range.startDate, range.endDate));
+    res.json({ deleted: result.deletedCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.delete("/:id", async (req, res) => {
   try {
     const deleted = await MealPlanEntry.findOneAndDelete({ _id: req.params.id, userId: req.userId });

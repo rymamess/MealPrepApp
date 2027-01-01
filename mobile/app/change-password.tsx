@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { useRouter } from 'expo-router';
 
 import { ThemedView } from '@/components/themed-view';

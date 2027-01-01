@@ -11,8 +11,8 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "L'application a besoin d'accéder à la caméra pour photographier tes recettes.",
-        "NSPhotoLibraryUsageDescription": "L'application a besoin d'accéder à ta galerie pour sélectionner une photo de recette."
+        "NSCameraUsageDescription": "L'application a besoin d'acc\u00e9der \u00e0 la cam\u00e9ra pour photographier tes recettes.",
+        "NSPhotoLibraryUsageDescription": "L'application a besoin d'acc\u00e9der \u00e0 ta galerie pour s\u00e9lectionner une photo de recette."
       }
     },
     "android": {
@@ -30,7 +30,7 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "output": "static",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [

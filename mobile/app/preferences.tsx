@@ -1,5 +1,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 
@@ -25,7 +27,7 @@ import {
   setIngredientPreference,
 } from '@/services/preferencesService';
 import { CatalogIngredient } from '@/types/Ingredient';
-import { CategoryStoreDefault, IngredientPreference, Store, UserCategory } from '@/types/Preferences';
+import { CategoryStoreDefault, IngredientMode, IngredientPreference, Store, UserCategory } from '@/types/Preferences';
 import { getContrastTextColor } from '@/utils/color';
 
 const COLOR_CHOICES = ['#e74c3c', '#3498db', '#f4d03f', '#2ecc71', '#e67e22', '#9b59b6', '#1abc9c', '#95a5a6'];
@@ -41,6 +43,17 @@ const ICON_CHOICES = [
 ];
 
 const NO_STORE = '__none__';
+
+const MODE_OPTIONS: { label: string; value: IngredientMode }[] = [
+  { label: 'Normal (dans la liste)', value: 'normal' },
+  { label: 'En réserve (section repliée)', value: 'pantry' },
+  { label: 'Jamais dans la liste', value: 'never' },
+];
+
+const FREEZER_OPTIONS = [
+  { label: 'Congelé si viande ou poisson', value: 'default' },
+  { label: 'Jamais congelé (pas de rappel)', value: 'never' },
+];
 
 export default function PreferencesScreen() {
   const colorScheme = useColorScheme();
@@ -558,6 +571,8 @@ function IngredientOverridesSection({
   const [pendingName, setPendingName] = useState<string | null>(null);
   const [pendingCategory, setPendingCategory] = useState(NO_STORE);
   const [pendingStore, setPendingStore] = useState(NO_STORE);
+  const [pendingMode, setPendingMode] = useState<IngredientMode>('normal');
+  const [pendingFreezer, setPendingFreezer] = useState('default');
   const [confirming, setConfirming] = useState(false);
   const [pendingRowId, setPendingRowId] = useState<string | null>(null);
 
@@ -574,12 +589,14 @@ function IngredientOverridesSection({
     setPendingName(name);
     setPendingCategory(NO_STORE);
     setPendingStore(NO_STORE);
+    setPendingMode('normal');
+    setPendingFreezer('default');
   };
 
   const handleConfirmPending = async () => {
     if (!pendingName) return;
-    if (pendingCategory === NO_STORE && pendingStore === NO_STORE) {
-      Alert.alert('Erreur', 'Choisis au moins une catégorie ou un magasin.');
+    if (pendingCategory === NO_STORE && pendingStore === NO_STORE && pendingMode === 'normal' && pendingFreezer === 'default') {
+      Alert.alert('Erreur', 'Choisis au moins une catégorie, un magasin, un statut ou « jamais congelé ».');
       return;
     }
     setConfirming(true);
@@ -587,6 +604,8 @@ function IngredientOverridesSection({
       await setIngredientPreference(pendingName, {
         category: pendingCategory === NO_STORE ? null : pendingCategory,
         store: pendingStore === NO_STORE ? null : pendingStore,
+        mode: pendingMode,
+        neverFrozen: pendingFreezer === 'never',
       });
       setPendingName(null);
       onChanged();
@@ -621,6 +640,30 @@ function IngredientOverridesSection({
     }
   };
 
+  const handleChangeMode = async (pref: IngredientPreference, value: IngredientMode) => {
+    setPendingRowId(pref._id);
+    try {
+      await setIngredientPreference(pref.ingredientName, { mode: value });
+      onChanged();
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de mettre à jour le statut');
+    } finally {
+      setPendingRowId(null);
+    }
+  };
+
+  const handleChangeFreezer = async (pref: IngredientPreference, value: string) => {
+    setPendingRowId(pref._id);
+    try {
+      await setIngredientPreference(pref.ingredientName, { neverFrozen: value === 'never' });
+      onChanged();
+    } catch (err) {
+      Alert.alert('Erreur', err instanceof Error ? err.message : 'Impossible de mettre à jour la congélation');
+    } finally {
+      setPendingRowId(null);
+    }
+  };
+
   const handleDelete = (pref: IngredientPreference) => {
     Alert.alert('Retirer cet override', `Retirer les préférences pour "${pref.ingredientName}" ?`, [
       { text: 'Annuler', style: 'cancel' },
@@ -640,7 +683,7 @@ function IngredientOverridesSection({
   };
 
   return (
-    <Section theme={theme} title="Cas particuliers par ingrédient" description="Surclasse le défaut de la catégorie pour un ingrédient précis.">
+    <Section theme={theme} title="Cas particuliers par ingrédient" description="Catégorie, magasin, statut (en réserve, jamais dans la liste) et congélation d'un ingrédient précis.">
       {prefs.length === 0 ? (
         <Text style={[styles.emptyText, { color: `${theme.text}88` }]}>Aucun cas particulier pour l'instant.</Text>
       ) : (
@@ -648,9 +691,29 @@ function IngredientOverridesSection({
           <View key={pref._id} style={[styles.overrideCard, { borderColor: theme.border }]}>
             <View style={styles.overrideHeader}>
               <Text style={[styles.rowLabel, { color: theme.text }]}>{pref.ingredientName}</Text>
-              <Pressable onPress={() => handleDelete(pref)} hitSlop={8}>
-                <Text style={[styles.removeLabel, { color: '#d64545' }]}>Retirer</Text>
-              </Pressable>
+              {pref.isDefault ? null : (
+                <Pressable onPress={() => handleDelete(pref)} hitSlop={8}>
+                  <Text style={[styles.removeLabel, { color: '#d64545' }]}>Retirer</Text>
+                </Pressable>
+              )}
+            </View>
+            <View style={styles.overrideField}>
+              <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Statut dans la liste de courses</Text>
+              <SelectField
+                value={pref.mode ?? 'normal'}
+                options={MODE_OPTIONS}
+                onChange={(v) => handleChangeMode(pref, v as IngredientMode)}
+                disabled={pendingRowId === pref._id}
+              />
+            </View>
+            <View style={styles.overrideField}>
+              <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Congélateur</Text>
+              <SelectField
+                value={pref.neverFrozen ? 'never' : 'default'}
+                options={FREEZER_OPTIONS}
+                onChange={(v) => handleChangeFreezer(pref, v)}
+                disabled={pendingRowId === pref._id}
+              />
             </View>
             <View style={styles.overrideFields}>
               <View style={styles.overrideField}>
@@ -679,6 +742,10 @@ function IngredientOverridesSection({
       {pendingName ? (
         <View style={[styles.overrideCard, { borderColor: theme.tint }]}>
           <Text style={[styles.rowLabel, { color: theme.text }]}>{pendingName}</Text>
+          <View style={styles.overrideField}>
+            <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Congélateur</Text>
+            <SelectField value={pendingFreezer} options={FREEZER_OPTIONS} onChange={setPendingFreezer} />
+          </View>
           <View style={styles.overrideFields}>
             <View style={styles.overrideField}>
               <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Catégorie</Text>
@@ -688,6 +755,10 @@ function IngredientOverridesSection({
               <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Magasin</Text>
               <SelectField value={pendingStore} options={storeOptions} onChange={setPendingStore} />
             </View>
+          </View>
+          <View style={styles.overrideField}>
+            <Text style={[styles.overrideFieldLabel, { color: `${theme.text}99` }]}>Statut dans la liste de courses</Text>
+            <SelectField value={pendingMode} options={MODE_OPTIONS} onChange={(v) => setPendingMode(v as IngredientMode)} />
           </View>
           <View style={styles.overrideHeader}>
             <Pressable onPress={() => setPendingName(null)} hitSlop={8} disabled={confirming}>

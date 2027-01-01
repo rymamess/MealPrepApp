@@ -53,12 +53,16 @@ router.post("/", requireAuthOrImportKey, async (req, res) => {
 // 🔹 GET one user meal
 router.get("/:id", requireAuth, async (req, res) => {
   try {
-    const meal = await UserMeal.findOne({
-      _id: req.params.id,
-      userId: req.userId,
-    });
+    const [meal, user] = await Promise.all([
+      UserMeal.findOne({ _id: req.params.id, userId: req.userId }).lean(),
+      User.findById(req.userId),
+    ]);
     if (!meal) return res.status(404).json({ error: "UserMeal not found" });
-    res.json(meal);
+
+    const isFavorite = (user?.favoriteMeals ?? []).some(
+      (f) => f.itemType === "UserMeal" && f.itemId.toString() === meal._id.toString()
+    );
+    res.json({ ...meal, isFavorite });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: err.message });

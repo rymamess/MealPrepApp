@@ -9,6 +9,8 @@ const MealPlanEntrySchema = new mongoose.Schema({
   itemType: { type: String, enum: ['Meal', 'UserMeal'], required: true },
   itemId: { type: mongoose.Schema.Types.ObjectId, required: true, refPath: 'itemType' },
   servings: { type: Number, required: true, min: 1 },
+  // « Frais cette fois » : pas de rappel de décongélation pour ce repas.
+  fresh: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
 });
 

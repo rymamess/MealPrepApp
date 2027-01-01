@@ -15,7 +15,18 @@ export type MealPlanEntry = {
   itemType: PlannableItemType;
   itemId: Meal | UserMeal; // populated by the server
   servings: number;
+  fresh?: boolean; // « frais cette fois » : pas de rappel de décongélation
   createdAt: string;
+};
+
+// Part d'une ligne de courses pour un repas (ou pour l'ajout manuel quand `mealId` est nul).
+export type ShoppingListPart = {
+  mealId: string | null;
+  mealName: string | null;
+  quantity: number;
+  unit: string;
+  sources: string[];
+  checked: boolean;
 };
 
 export type ShoppingListItem = {
@@ -37,4 +48,18 @@ export type ShoppingListItem = {
   store: string | null;
   // Coché, persisté côté serveur pour cette période (voir shoppingListItemService).
   checked: boolean;
+  // Cochage par repas (vue « Repas »). Absents d'une liste mise en cache par une ancienne version.
+  checkedSources?: string[];
+  parts?: ShoppingListPart[];
+  // true quand la quantité a été saisie à la main (et non calculée depuis les recettes) ;
+  // `autoQuantity` / `autoUnit` donnent alors la valeur calculée automatiquement.
+  // Réglage de l'ingrédient (voir « Mes ingrédients ») : 'pantry' = toujours à la maison.
+  // `pantry` : la ligne est rangée dans la section repliée « En réserve » ; `needed` : l'utilisateur
+  // a marqué « il m'en manque » pour cette liste (la ligne est alors affichée normalement).
+  mode?: 'normal' | 'pantry' | 'never';
+  pantry?: boolean;
+  needed?: boolean;
+  quantityEdited?: boolean;
+  autoQuantity?: number;
+  autoUnit?: string;
 };

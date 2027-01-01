@@ -1,9 +1,9 @@
 import { API_BASE_URL } from "@/constants/config";
-import { authHeaders } from "@/services/apiClient";
-import { CategoryStoreDefault, IngredientPreference, Store, UserCategory } from "@/types/Preferences";
+import { apiFetch, authHeaders } from "@/services/apiClient";
+import { CategoryStoreDefault, IngredientMode, IngredientPreference, Store, UserCategory } from "@/types/Preferences";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}/preferences${path}`, {
+  const res = await apiFetch(`${API_BASE_URL}/preferences${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...(await authHeaders()), ...(init?.headers ?? {}) },
   });
@@ -53,7 +53,7 @@ export const fetchIngredientPreferences = (): Promise<IngredientPreference[]> =>
 
 export const setIngredientPreference = (
   ingredientName: string,
-  patch: { store?: string | null; category?: string | null }
+  patch: { store?: string | null; category?: string | null; mode?: IngredientMode | null; neverFrozen?: boolean }
 ): Promise<IngredientPreference | { deleted: true }> =>
   request(`/ingredients/${encodeURIComponent(ingredientName)}`, {
     method: "PUT",

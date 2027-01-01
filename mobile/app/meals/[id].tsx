@@ -35,5 +35,5 @@ export default function MealDetailScreen() {
     }
   }, [id]);
 
-  return <MealDetailContent meal={meal} loading={loading} error={error} />;
+  return <MealDetailContent meal={meal} loading={loading} error={error} itemType="Meal" />;
 }

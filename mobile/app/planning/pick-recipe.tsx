@@ -1,25 +1,39 @@
+import { matchesSearch, normalizeSearch } from '@/utils/search';
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/build/react-navigation/elements/Header/useHeaderHeight';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { MealCard } from '@/components/MealCard';
 import { MealFilterModal } from '@/components/MealFilterModal';
+import { MealDisplayModeButton } from '@/components/MealDisplayModeButton';
 import { MealGrid } from '@/components/MealGrid';
 import { SearchInput } from '@/components/SearchInput';
 import { ThemedView } from '@/components/themed-view';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMealCollection } from '@/hooks/useMealCollection';
+import { useMealDisplayMode } from '@/hooks/useMealDisplayMode';
+import { PUBLIC_MEALS_CACHE, USER_MEALS_CACHE } from '@/services/collectionCache';
 import { fetchMeals, toggleFavoriteMeal } from '@/services/mealService';
 import { getUserMeals } from '@/services/userMealService';
-import { Meal } from '@/types/Meal';
+import { Meal, MealCategory } from '@/types/Meal';
 import { MealType } from '@/types/MealPlan';
 import { getContrastTextColor } from '@/utils/color';
 import { DEFAULT_MEAL_FILTERS, MealFilters, countActiveMealFilters, matchesMealFilters } from '@/utils/mealFilters';
 
 type SegmentKey = 'discover' | 'personal';
+
+// Catégories de recettes proposées d'office selon le repas choisi : « Dîner » et « Souper » partagent
+// les mêmes recettes (Lunch + Dinner) ; les autres repas filtrent sur leur propre catégorie.
+// L'utilisateur peut modifier ce filtre depuis le bouton de filtres.
+const defaultCategoriesFor = (mealType: MealType | undefined): MealCategory[] => {
+  if (mealType === 'Lunch' || mealType === 'Dinner') return ['Lunch', 'Dinner'];
+  return mealType ? [mealType] : [];
+};
 
 export default function PickRecipeScreen() {
   const colorScheme = useColorScheme();
@@ -33,21 +47,28 @@ export default function PickRecipeScreen() {
   }>();
 
   const [segment, setSegment] = useState<SegmentKey>('personal');
+  // Mêmes préférences d'affichage que l'écran Recettes (un mode mémorisé par onglet).
+  const discoverDisplay = useMealDisplayMode('discover');
+  const personalDisplay = useMealDisplayMode('personal');
+  const display = segment === 'discover' ? discoverDisplay : personalDisplay;
   const [search, setSearch] = useState('');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
-  const [filters, setFilters] = useState<MealFilters>(DEFAULT_MEAL_FILTERS);
+  const [filters, setFilters] = useState<MealFilters>(() => ({
+    ...DEFAULT_MEAL_FILTERS,
+    categories: defaultCategoriesFor(mealType),
+  }));
   const [filterModalVisible, setFilterModalVisible] = useState(false);
 
-  const publicMeals = useMealCollection(fetchMeals);
-  const personalMeals = useMealCollection(getUserMeals);
+  const publicMeals = useMealCollection(fetchMeals, PUBLIC_MEALS_CACHE);
+  const personalMeals = useMealCollection(getUserMeals, USER_MEALS_CACHE);
 
   const activeCollection = segment === 'discover' ? publicMeals : personalMeals;
   const contrastColor = getContrastTextColor(theme.tint);
 
   const filteredData = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = normalizeSearch(search);
     return activeCollection.data
-      .filter((meal) => !query || meal.name.toLowerCase().includes(query))
+      .filter((meal) => matchesSearch(meal.name, query))
       .filter((meal) => !showFavoritesOnly || meal.isFavorite)
       .filter((meal) => matchesMealFilters(meal, filters));
   }, [activeCollection.data, search, showFavoritesOnly, filters]);
@@ -104,8 +125,9 @@ export default function PickRecipeScreen() {
 
       <View style={styles.searchWrapper}>
         <View style={{ flex: 1 }}>
-          <SearchInput value={search} onChangeText={setSearch} placeholder="Rechercher une recette…" />
+          <SearchInput value={search} onChangeText={setSearch} placeholder="Rechercher…" />
         </View>
+        <MealDisplayModeButton mode={display.mode} onChange={display.setMode} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Filtrer les recettes"
@@ -155,6 +177,7 @@ export default function PickRecipeScreen() {
         renderItem={(item) => (
           <MealCard
             meal={item}
+            variant={display.mode}
             onPress={() => handlePick(item._id)}
             isFavorite={item.isFavorite}
             onToggleFavorite={() => handleToggleFavorite(item)}
@@ -163,6 +186,9 @@ export default function PickRecipeScreen() {
         refreshing={activeCollection.refreshing}
         onRefresh={activeCollection.refresh}
         onRetry={activeCollection.retry}
+        columns={display.mode === 'compact' ? 1 : undefined}
+        minCardWidth={display.mode === 'grid' ? 150 : undefined}
+        compact={display.mode === 'compact'}
         emptyState={
           <Text style={{ color: theme.text, textAlign: 'center' }}>
             {search.trim() ? `Aucun résultat pour « ${search.trim()} »` : 'Aucune recette disponible.'}

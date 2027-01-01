@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Alert, ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Text, View } from 'react-native';
+
+import { Alert } from '@/utils/alert';
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { UserMealForm } from "@/components/UserMealForm";
 import { getUserMeal, updateUserMeal } from "@/services/userMealService";
@@ -58,6 +60,7 @@ export default function EditUserMealPage() {
       onChange={handleChange}
       onSubmit={handleSave}
       submitLabel="Mettre à jour"
+      heading="Modifier ta recette"
     />
   );
 }

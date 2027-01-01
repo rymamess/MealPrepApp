@@ -30,3 +30,14 @@ export function overlapFilter(userId, startDate, endDate) {
     periodEnd: { $gte: startDate },
   };
 }
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+// Nombre de jours entiers (UTC) de `from` à `to` ; négatif si `to` est avant `from`.
+export function daysBetween(from, to) {
+  return Math.round((to.getTime() - from.getTime()) / MS_PER_DAY);
+}
+
+export function shiftDays(date, days) {
+  return new Date(date.getTime() + days * MS_PER_DAY);
+}
