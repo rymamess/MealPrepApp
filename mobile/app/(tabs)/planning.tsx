@@ -41,7 +41,7 @@ export default function PlanningScreen() {
   const { periodStart, periodEnd, setPeriodStart, setPeriodEnd } = usePlanningPeriod();
 
   const fetcher = useCallback(() => fetchMealPlan(periodStart, periodEnd), [periodStart, periodEnd]);
-  const { data, loading, error, refresh, retry } = useMealCollection<MealPlanEntry>(fetcher, {
+  const { data, loading, error, refresh, retry, setData } = useMealCollection<MealPlanEntry>(fetcher, {
     cacheKey: `planning:${periodStart}|${periodEnd}`,
   });
 
@@ -188,6 +188,27 @@ export default function PlanningScreen() {
     }
   };
 
+  // La coche change tout de suite à l'écran ; elle est annulée si l'enregistrement échoue.
+  const toggleDone = async (entry: MealPlanEntry) => {
+    const setDone = (done: boolean) =>
+      setData((prev) => prev.map((e) => (e._id === entry._id ? { ...e, done } : e)));
+    setDone(!entry.done);
+    try {
+      await updateMealPlanEntry(entry._id, { done: !entry.done });
+      refresh();
+    } catch (err) {
+      setDone(Boolean(entry.done));
+      Alert.alert(
+        'Erreur',
+        isNetworkError(err)
+          ? 'Pas de connexion : impossible de cocher ce repas pour le moment.'
+          : err instanceof Error
+            ? err.message
+            : 'Impossible de cocher ce repas'
+      );
+    }
+  };
+
   const openEntryMenu = (entry: MealPlanEntry) => {
     const recipe = entry.itemId;
     const name = recipe && typeof recipe === 'object' ? recipe.name : 'Recette supprimée';
@@ -287,7 +308,20 @@ export default function PlanningScreen() {
                         delayLongPress={350}
                       >
                         <Pressable
-                          style={styles.entryInfo}
+                          onPress={() => toggleDone(entry)}
+                          hitSlop={10}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: Boolean(entry.done) }}
+                          accessibilityLabel={`Marquer ${recipeName ?? 'ce repas'} comme fait`}
+                        >
+                          <MaterialCommunityIcons
+                            name={entry.done ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
+                            size={24}
+                            color={entry.done ? theme.tint : `${theme.text}66`}
+                          />
+                        </Pressable>
+                        <Pressable
+                          style={[styles.entryInfo, entry.done && styles.entryDone]}
                           onPress={() => handleOpen(entry)}
                           onLongPress={() => openEntryMenu(entry)}
                           delayLongPress={350}
@@ -295,7 +329,10 @@ export default function PlanningScreen() {
                           accessibilityRole="button"
                           accessibilityLabel={`Ouvrir la recette ${recipeName ?? ''}`}
                         >
-                          <Text style={[styles.entryName, { color: theme.text }]} numberOfLines={1}>
+                          <Text
+                            style={[styles.entryName, { color: theme.text }, entry.done && styles.entryNameDone]}
+                            numberOfLines={1}
+                          >
                             {recipeName ?? 'Recette supprimée'}
                           </Text>
                           <Text style={[styles.entryMeta, { color: `${theme.text}88` }]}>
@@ -376,6 +413,12 @@ const styles = StyleSheet.create({
   entryInfo: {
     flex: 1,
     gap: 2,
+  },
+  entryDone: {
+    opacity: 0.45,
+  },
+  entryNameDone: {
+    textDecorationLine: 'line-through',
   },
   entryName: {
     fontSize: 15,

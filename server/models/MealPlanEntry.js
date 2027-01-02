@@ -11,6 +11,8 @@ const MealPlanEntrySchema = new mongoose.Schema({
   servings: { type: Number, required: true, min: 1 },
   // « Frais cette fois » : pas de rappel de décongélation pour ce repas.
   fresh: { type: Boolean, default: false },
+  // Repas coché comme fait dans le planning. Sans effet sur la liste de courses.
+  done: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
 });
 

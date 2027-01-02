@@ -167,6 +167,7 @@ router.put("/:id", async (req, res) => {
     }
 
     if (req.body.fresh !== undefined) updates.fresh = Boolean(req.body.fresh);
+    if (req.body.done !== undefined) updates.done = Boolean(req.body.done);
 
     if (req.body.plannedDay !== undefined) {
       updates.plannedDay = req.body.plannedDay ? parseISODateUTC(req.body.plannedDay, "start") : null;

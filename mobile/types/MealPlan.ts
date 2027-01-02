@@ -16,6 +16,7 @@ export type MealPlanEntry = {
   itemId: Meal | UserMeal; // populated by the server
   servings: number;
   fresh?: boolean; // « frais cette fois » : pas de rappel de décongélation
+  done?: boolean; // coché comme fait ; sans effet sur la liste de courses
   createdAt: string;
 };
 

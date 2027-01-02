@@ -40,7 +40,7 @@ export const createMealPlanEntry = async (entry: MealPlanEntryInput): Promise<Me
 
 export const updateMealPlanEntry = async (
   id: string,
-  patch: Partial<Omit<MealPlanEntryInput, "itemType" | "itemId"> & { fresh: boolean }>
+  patch: Partial<Omit<MealPlanEntryInput, "itemType" | "itemId"> & { fresh: boolean; done: boolean }>
 ): Promise<MealPlanEntry> => {
   const res = await apiFetch(`${API_BASE_URL}/mealPlan/${id}`, {
     method: "PUT",

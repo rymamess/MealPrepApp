@@ -50,3 +50,13 @@ test('rappels personnels : répétition, date, désactivation et création aprè
   assert.equal(skipToday(now, '11:30'), '2026-01-03');
   assert.equal(skipToday(now, '12:30'), null);
 });
+
+test("un repas déjà fait ne déclenche pas de décongélation", () => {
+  const entry = {
+    done: true,
+    servings: 1,
+    itemId: { name: "Poulet rôti", servings: 1, ingredients: [{ name: "poulet", quantity: 500, unit: "g", category: "Meat" }] },
+  };
+  assert.deepEqual(itemsToDefrost([entry]), []);
+  assert.equal(itemsToDefrost([{ ...entry, done: false }]).length, 1);
+});

@@ -68,9 +68,10 @@ export function isDue(now, time, lastSentDate) {
 }
 
 // Viandes et poissons à sortir pour ces repas (batch cooking : quantités totales). Congelés par
-// défaut, sauf les ingrédients « jamais congelé » (noms en minuscules) et les repas « frais ».
+// défaut, sauf les ingrédients « jamais congelé » (noms en minuscules), les repas « frais » et les repas
+// déjà faits.
 export function itemsToDefrost(entries, neverFrozen = new Set()) {
-  return computeShoppingList(entries.filter((e) => !e.fresh)).filter(
+  return computeShoppingList(entries.filter((e) => !e.fresh && !e.done)).filter(
     (i) => FROZEN_CATEGORIES.includes(i.category) && !neverFrozen.has(i.name)
   );
 }
